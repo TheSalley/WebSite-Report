@@ -31,14 +31,16 @@ import { fetchJson, friendlyError } from '@/lib/client-fetch'
 const CHECK_STATUS_OPTIONS = [
   { value: 'pass', label: '通过' },
   { value: 'fail', label: '失败' },
-  { value: 'skip', label: '跳过' }
+  { value: 'skip', label: '跳过' },
+  { value: 'hidden', label: '隐藏（不进报告）' }
 ]
 
 const DELIVERABLE_STATUS_OPTIONS = [
   { value: 'pass', label: '已确认' },
   { value: 'fail', label: '不通过' },
   { value: 'skip', label: '跳过' },
-  { value: 'verify', label: '待验收' }
+  { value: 'verify', label: '待验收' },
+  { value: 'hidden', label: '隐藏（不进报告）' }
 ]
 
 export default function TaskDetailPage() {
@@ -61,6 +63,7 @@ export default function TaskDetailPage() {
   const [logsLoading, setLogsLoading] = React.useState(false)
   const [cancelling, setCancelling] = React.useState(false)
   const [showPages, setShowPages] = React.useState(false)
+  const [showHidden, setShowHidden] = React.useState(false)
   const wasRunningRef = React.useRef(false)
   const shotFileRef = React.useRef<HTMLInputElement | null>(null)
   const shotStrategyRef = React.useRef<'mobile' | 'desktop'>('mobile')
@@ -111,10 +114,12 @@ export default function TaskDetailPage() {
   }, [loadTask, loadResults])
 
   const updateStatus = async (resultId: number, status: string) => {
+    // 「隐藏」不是状态：单独写 hidden 标记，报告与统计都会忽略该项
+    const body = status === 'hidden' ? { hidden: true } : { status, hidden: false }
     await fetch(`/api/tasks/${taskId}/results/${resultId}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status })
+      body: JSON.stringify(body)
     })
     await Promise.all([loadResults(), loadTask()])
   }
@@ -196,8 +201,10 @@ export default function TaskDetailPage() {
     }
   }
 
-  const checkResults = results.filter(isCheckResult)
-  const deliverableResults = results.filter(isDeliverableResult)
+  const hiddenCount = results.filter((r) => r.hidden).length
+  const visibleSource = results.filter((r) => showHidden || !r.hidden)
+  const checkResults = visibleSource.filter(isCheckResult)
+  const deliverableResults = visibleSource.filter(isDeliverableResult)
   const artifactResults = results.filter(isArtifactResult)
   const visibleChecks = checkResults.filter((result) => statusFilter === 'all' || result.status === statusFilter)
   const visibleDeliverables = deliverableResults.filter(
@@ -355,6 +362,18 @@ export default function TaskDetailPage() {
                 {label} <span className="ml-0.5 opacity-60">{statusCounts(results, key)}</span>
               </button>
             ))}
+            {hiddenCount > 0 && (
+              <button
+                onClick={() => setShowHidden((v) => !v)}
+                className={`ml-auto rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                  showHidden
+                    ? 'bg-foreground text-background'
+                    : 'text-foreground-muted hover:bg-black/[0.05] hover:text-foreground dark:hover:bg-white/[0.07]'
+                }`}
+              >
+                {showHidden ? '不显示已隐藏' : '显示已隐藏'} <span className="ml-0.5 opacity-60">{hiddenCount}</span>
+              </button>
+            )}
           </div>
 
           {psShots && (
@@ -391,7 +410,7 @@ export default function TaskDetailPage() {
             <section className="space-y-4">
               <SectionTitle title="机器检测" description={`${checkResults.length} 项，计入通过率。`} />
               {Array.from(pages.entries()).map(([pageUrl, items]) => {
-                const pageItems = items.filter((r) => statusFilter === 'all' || r.status === statusFilter)
+                const pageItems = items.filter((r) => showHidden || statusFilter === 'all' || r.status === statusFilter)
                 if (pageItems.length === 0) return null
                 const failures = items.filter((r) => r.status === 'fail').length
                 return (
@@ -417,15 +436,19 @@ export default function TaskDetailPage() {
               <SectionTitle title="合同文案" description="人工确认交付结果，不计入检测通过率。" />
               <Card className="divide-y divide-border overflow-hidden">
                 {visibleDeliverables.map((r) => (
-                  <div key={r.id} className="px-4 py-3.5">
+                  <div key={r.id} className={`px-4 py-3.5 ${r.hidden ? 'opacity-55' : ''}`}>
                     <div className="flex flex-wrap items-center gap-2">
-                      <StatusBadge status={r.status} />
+                      {r.hidden ? (
+                        <span className="rounded bg-black/[0.06] px-1.5 py-0.5 text-[10px] text-foreground-muted dark:bg-white/10">已隐藏</span>
+                      ) : (
+                        <StatusBadge status={r.status} />
+                      )}
                       <span className="text-sm font-medium">{r.ruleName}</span>
                       <Select
-                        value={r.status}
+                        value={r.hidden ? 'hidden' : r.status}
                         onChange={(status) => updateStatus(r.id, status)}
                         options={DELIVERABLE_STATUS_OPTIONS}
-                        className="ml-auto h-7 w-[104px] text-xs"
+                        className="ml-auto h-7 w-[132px] text-xs"
                       />
                     </div>
                     <p className="mt-1 text-xs leading-5 text-foreground-muted">{r.description || '—'}</p>
@@ -530,13 +553,19 @@ function ResultRow({
   const Icon = result.status === 'pass' ? CheckCircle2 : result.status === 'fail' ? CircleAlert : CircleMinus
   const iconColor = result.status === 'pass' ? 'text-success' : result.status === 'fail' ? 'text-danger' : 'text-foreground-subtle'
   return (
-    <div className="flex gap-3 px-4 py-3.5">
+    <div className={`flex gap-3 px-4 py-3.5 ${result.hidden ? 'opacity-55' : ''}`}>
       <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${iconColor}`} />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="text-sm font-medium">{result.ruleName}</span>
           <span className="text-xs text-foreground-subtle">{result.groupName}</span>
-          <Select value={result.status} onChange={onStatus} options={options} className="ml-auto h-7 w-[92px] text-xs" />
+          {result.hidden && <span className="rounded bg-black/[0.06] px-1.5 py-0.5 text-[10px] text-foreground-muted dark:bg-white/10">已隐藏</span>}
+          <Select
+            value={result.hidden ? 'hidden' : result.status}
+            onChange={onStatus}
+            options={options}
+            className="ml-auto h-7 w-[132px] text-xs"
+          />
         </div>
         <dl className="mt-1.5 grid gap-x-4 gap-y-1 text-xs sm:grid-cols-2">
           <div className="flex gap-1.5"><dt className="shrink-0 text-foreground-subtle">实际</dt><dd className="min-w-0 break-all text-foreground-muted">{result.actualValue || '—'}</dd></div>

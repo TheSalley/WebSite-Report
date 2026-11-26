@@ -19,6 +19,7 @@ import {
   updateCheckResultNote,
   updateCheckResultDeliverable,
   updateCheckResultStatus,
+  updateCheckResultHidden,
   listCheckResults,
   recoverStaleRunningTasks
 } from './store'
@@ -496,7 +497,22 @@ export async function updateResultStatus(resultId: number, status: CheckStatus):
   const row = await updateCheckResultStatus(resultId, status)
   if (!row) return
   const all = await listCheckResults(row.taskId)
-  const counts = countResults(all.map((r) => ({ status: r.status, kind: r.kind, ruleKey: r.ruleKey })))
+  const counts = countResults(all.map((r) => ({ status: r.status, kind: r.kind, ruleKey: r.ruleKey, hidden: r.hidden })))
+  await updateTask(row.taskId, {
+    passCount: counts.passCount,
+    warnCount: counts.warnCount,
+    failCount: counts.failCount,
+    skipCount: counts.skipCount,
+    verifyCount: counts.verifyCount
+  })
+}
+
+/** 隐藏 / 显示单条结果（隐藏后不进入报告与统计） */
+export async function updateResultHidden(resultId: number, hidden: boolean): Promise<void> {
+  const row = await updateCheckResultHidden(resultId, hidden)
+  if (!row) return
+  const all = await listCheckResults(row.taskId)
+  const counts = countResults(all.map((r) => ({ status: r.status, kind: r.kind, ruleKey: r.ruleKey, hidden: r.hidden })))
   await updateTask(row.taskId, {
     passCount: counts.passCount,
     warnCount: counts.warnCount,

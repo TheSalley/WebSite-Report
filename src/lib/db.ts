@@ -118,6 +118,7 @@ export function getDb(): DatabaseSync {
         deliverable TEXT NOT NULL DEFAULT '',
         screenshotPath TEXT,
         note TEXT NOT NULL DEFAULT '',
+        hidden INTEGER NOT NULL DEFAULT 0,
         checkedAt TEXT NOT NULL
       );
       CREATE INDEX IF NOT EXISTS idx_results_task ON check_results(taskId);
@@ -627,7 +628,8 @@ function migrateNoIndexResults(sqlite: DatabaseSync): void {
         (remainingResults.all(taskId) as SqlRow[]).map((row) => ({
           status: str(row.status) as CheckStatus,
           kind: str(row.kind) as RuleKind,
-          ruleKey: str(row.ruleKey)
+          ruleKey: str(row.ruleKey),
+          hidden: bool(row.hidden)
         }))
       )
       updateCounts.run(counts.passCount, counts.warnCount, counts.failCount, counts.skipCount, counts.verifyCount, taskId)

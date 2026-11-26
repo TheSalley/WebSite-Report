@@ -24,16 +24,18 @@ export type TaskRow = Task & { progress: TaskProgress | null }
  * - all：检测 + 合同文案（不含功能产物）
  * - verify：仅合同文案的待验收
  * - pass / warn / fail / skip：仅机器检测
+ * - 已隐藏的结果在任何 Tab 中都不计数
  */
 export function statusCounts(results: CheckResult[], key: CheckStatus | 'all'): number {
-  if (key === 'all') return results.filter((r) => !isArtifactResult(r)).length
+  const visible = results.filter((r) => !r.hidden)
+  if (key === 'all') return visible.filter((r) => !isArtifactResult(r)).length
   if (key === 'verify') {
-    return results.filter((r) => isDeliverableResult(r) && r.status === 'verify').length
+    return visible.filter((r) => isDeliverableResult(r) && r.status === 'verify').length
   }
   if (key === 'skip') {
-    return results.filter((r) => (isCheckResult(r) || isDeliverableResult(r)) && r.status === 'skip').length
+    return visible.filter((r) => (isCheckResult(r) || isDeliverableResult(r)) && r.status === 'skip').length
   }
-  return results.filter((r) => isCheckResult(r) && r.status === key).length
+  return visible.filter((r) => isCheckResult(r) && r.status === key).length
 }
 
 /** 按页面 URL 分组（空 URL 归入首页组），保持结果顺序 */

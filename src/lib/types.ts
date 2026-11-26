@@ -204,6 +204,8 @@ export interface CheckResult {
   description: string
   screenshotPath: string | null
   note: string
+  /** 隐藏后不出现在 PDF / 网页报告（详情页仍可查看和恢复） */
+  hidden?: boolean
   checkedAt: string
 }
 

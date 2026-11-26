@@ -18,7 +18,8 @@ export interface ReportData {
   task: Task
   site: Site
   ruleSet: RuleSet
-  results: (CheckResult & { screenshotDataUrl: string | null })[]
+  /** results 包含全部结果（含已隐藏项），报告渲染时按 hidden 过滤 */
+  results: CheckResult[]
   generatedAt: string
   passCount: number
   warnCount: number
@@ -278,8 +279,7 @@ export async function buildReportData(taskId: number): Promise<ReportData> {
   }
 
   const rawResults = await listCheckResults(taskId)
-  const results = await Promise.all(
-    rawResults.map(async (r) => ({
+  const results: CheckResult[] = rawResults.map((r) => ({
       id: r.id,
       taskId: r.taskId,
       ruleId: r.ruleId,
@@ -295,18 +295,18 @@ export async function buildReportData(taskId: number): Promise<ReportData> {
       deliverable: (r.deliverable && r.deliverable.trim() ? r.deliverable : DELIVERABLE_PRESETS[r.ruleKey] ?? ''),
       screenshotPath: r.screenshotPath,
       note: r.note,
-      checkedAt: r.checkedAt,
-      screenshotDataUrl: await readScreenshotAsDataUrl(r.screenshotPath)
-    }))
-  )
+      hidden: r.hidden ?? false,
+      checkedAt: r.checkedAt
+  }))
 
-  // 通过率只统计机器检测；合同文案独立人工验收；功能产物仅留存证据
-  const checkResults = results.filter((r) => resultKind(r) === 'check')
+  // 通过率只统计机器检测；合同文案独立人工验收；功能产物仅留存证据；已隐藏项不计入
+  const visibleResults = results.filter((r) => !r.hidden)
+  const checkResults = visibleResults.filter((r) => resultKind(r) === 'check')
   const passCount = checkResults.filter((r) => r.status === 'pass').length
   const warnCount = checkResults.filter((r) => r.status === 'warn').length
   const failCount = checkResults.filter((r) => r.status === 'fail').length
-  const skipCount = results.filter((r) => resultKind(r) !== 'artifact' && r.status === 'skip').length
-  const verifyCount = results.filter((r) => resultKind(r) === 'deliverable' && r.status === 'verify').length
+  const skipCount = visibleResults.filter((r) => resultKind(r) !== 'artifact' && r.status === 'skip').length
+  const verifyCount = visibleResults.filter((r) => resultKind(r) === 'deliverable' && r.status === 'verify').length
 
   return {
     task,
@@ -376,7 +376,7 @@ export async function buildReportHtml(data: ReportData): Promise<string> {
   const siteFaviconDataUrl = siteFaviconUrl ? await readRemoteImageAsDataUrl(siteFaviconUrl) : null
 
   // 检测明细包含机器检测与合同文案；功能产物不进入明细表
-  const reportResults = results.filter((r) => resultKind(r) !== 'artifact')
+  const reportResults = results.filter((r) => !r.hidden && resultKind(r) !== 'artifact')
   const isDeliveryReport = reportResults.some((r) => r.ruleKey.startsWith('delivery.') || SITE_SUMMARY_RULE_KEYS.has(r.ruleKey))
 
   type DetailRow = {
@@ -470,7 +470,9 @@ export async function buildReportHtml(data: ReportData): Promise<string> {
   // ── 检测出的具体错误问题（网站交付检查）──
   const issueRows: { type: string; page: string; problem: string; detail?: string }[] = []
   if (isDeliveryReport) {
-    const h1Pages = data.siteData?.['delivery.h1.count']?.pages ?? []
+    // 隐藏的规则结果：逐页明细也一并跳过，保证报告与明细表一致
+    const hiddenRuleKeys = new Set(results.filter((r) => r.hidden).map((r) => r.ruleKey))
+    const h1Pages = hiddenRuleKeys.has('delivery.h1.count') ? [] : data.siteData?.['delivery.h1.count']?.pages ?? []
     for (const page of h1Pages) {
       if (page.h1s.length === 1) continue
       issueRows.push({
@@ -480,7 +482,9 @@ export async function buildReportHtml(data: ReportData): Promise<string> {
         detail: page.h1s.length > 1 ? page.h1s.slice(0, 5).join(' / ') : undefined
       })
     }
-    const elPages = data.siteData?.['delivery.elementor.hidden-both']?.pages ?? []
+    const elPages = hiddenRuleKeys.has('delivery.elementor.hidden-both')
+      ? []
+      : data.siteData?.['delivery.elementor.hidden-both']?.pages ?? []
     for (const page of elPages) {
       if (page.items.length === 0) continue
       issueRows.push({
@@ -490,7 +494,9 @@ export async function buildReportHtml(data: ReportData): Promise<string> {
         detail: page.items.slice(0, 5).map(describeElementorItem).join('；') + (page.items.length > 5 ? ` 等 ${page.items.length} 个` : '')
       })
     }
-    const captchaPages = data.siteData?.['delivery.elementor.captcha']?.pages ?? []
+    const captchaPages = hiddenRuleKeys.has('delivery.elementor.captcha')
+      ? []
+      : data.siteData?.['delivery.elementor.captcha']?.pages ?? []
     for (const page of captchaPages) {
       if (page.missing.length === 0) continue
       issueRows.push({

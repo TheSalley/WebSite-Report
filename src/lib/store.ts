@@ -80,6 +80,8 @@ export interface CheckResultRow {
   deliverable?: string
   screenshotPath: string | null
   note: string
+  /** 隐藏后不出现在报告（详情页仍可查看） */
+  hidden?: boolean
   checkedAt: string
 }
 
@@ -467,6 +469,7 @@ export async function listCheckResults(taskId: number): Promise<CheckResultRow[]
     deliverable: strOrNull(r.deliverable) ?? undefined,
     screenshotPath: strOrNull(r.screenshotPath),
     note: str(r.note),
+    hidden: bool(r.hidden),
     checkedAt: str(r.checkedAt)
   }))
 }
@@ -502,6 +505,13 @@ export async function updateCheckResultDeliverable(id: number, deliverable: stri
 /** 更新单条结果状态（人工验收确认），返回更新后的行 */
 export async function updateCheckResultStatus(id: number, status: CheckResultRow['status']): Promise<CheckResultRow | null> {
   getDb().prepare('UPDATE check_results SET status = ? WHERE id = ?').run(status, id)
+  const row = getDb().prepare('SELECT * FROM check_results WHERE id = ?').get(id) as SqlRow | undefined
+  return row ? (row as unknown as CheckResultRow) : null
+}
+
+/** 隐藏 / 显示单条结果（报告与统计都会忽略隐藏项） */
+export async function updateCheckResultHidden(id: number, hidden: boolean): Promise<CheckResultRow | null> {
+  getDb().prepare('UPDATE check_results SET hidden = ? WHERE id = ?').run(hidden ? 1 : 0, id)
   const row = getDb().prepare('SELECT * FROM check_results WHERE id = ?').get(id) as SqlRow | undefined
   return row ? (row as unknown as CheckResultRow) : null
 }
