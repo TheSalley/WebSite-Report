@@ -65,6 +65,27 @@ export async function captureSnapshot(page: Page): Promise<PageSnapshot> {
           .join(' '),
         text: (el.textContent ?? '').trim().slice(0, 60)
       }))
+
+      // Elementor 表单：记录每个表单是否含 anti_spam_captcha 字段，供交付检查汇总
+      const CAPTCHA_CLASS = 'elementor-field-type-anti_spam_captcha'
+      const elementorForms = Array.from(document.querySelectorAll('form'))
+        .filter((f) => f.classList.contains('elementor-form') || f.querySelector('.elementor-form-fields-wrapper, .elementor-fields-wrapper'))
+        .map((f) => {
+          const types = Array.from(new Set(
+            Array.from(f.querySelectorAll('[class]')).flatMap((el) =>
+              Array.from(el.classList)
+                .filter((c) => c.startsWith('elementor-field-type-'))
+                .map((c) => c.slice('elementor-field-type-'.length))
+            )
+          ))
+          return {
+            id: f.id || '',
+            name: f.getAttribute('data-name') || f.getAttribute('name') || '',
+            hasCaptcha: types.includes('anti_spam_captcha') || f.querySelector('.' + CAPTCHA_CLASS) !== null,
+            captchaTypes: types.filter((t) => /captcha|anti_spam/.test(t))
+          }
+        })
+      const elementorCaptchaCount = document.querySelectorAll('.' + CAPTCHA_CLASS).length
       const templateClasses = Array.from(document.body.classList)
         .filter((c) => c && !/^(?:(?:postid|attachment|product-id|page|post)-\d+|(?:category|tag|term|tax)-|slug-)/.test(c))
         .sort()
@@ -76,6 +97,8 @@ export async function captureSnapshot(page: Page): Promise<PageSnapshot> {
         ogTags,
         h1s,
         elementorHiddenBoth,
+        elementorForms,
+        elementorCaptchaCount,
         templateSignature,
         allHrefs,
         bodyText: text(document.body),
@@ -91,6 +114,8 @@ export async function captureSnapshot(page: Page): Promise<PageSnapshot> {
       ogTags: {},
       h1s: [],
       elementorHiddenBoth: [],
+      elementorForms: [],
+      elementorCaptchaCount: 0,
       templateSignature: '',
       allHrefs: [],
       bodyText: '',
@@ -119,6 +144,8 @@ export async function captureSnapshot(page: Page): Promise<PageSnapshot> {
     ogTags: dom.ogTags,
     h1s: dom.h1s,
     elementorHiddenBoth: dom.elementorHiddenBoth,
+    elementorForms: dom.elementorForms,
+    elementorCaptchaCount: dom.elementorCaptchaCount,
     templateSignature: dom.templateSignature,
     allHrefs: dom.allHrefs,
     bodyText: dom.bodyText,

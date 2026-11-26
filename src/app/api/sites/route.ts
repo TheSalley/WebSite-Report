@@ -1,11 +1,19 @@
 import { NextResponse } from 'next/server'
-import { listSites, createSite } from '@/lib/store'
+import { listSites, listSitesPage, createSite } from '@/lib/store'
 import { initData } from '@/lib/init'
 
-export async function GET() {
+export async function GET(request: Request) {
   await initData()
-  const sites = await listSites()
-  return NextResponse.json(sites)
+  const url = new URL(request.url)
+  const pageParam = url.searchParams.get('page')
+  // 不带 page 时保持原样返回全量数组（站点下拉框等直接使用）
+  if (!pageParam) {
+    return NextResponse.json(await listSites())
+  }
+  const page = Math.max(1, Number(pageParam) || 1)
+  const pageSize = Math.min(100, Math.max(1, Number(url.searchParams.get('pageSize')) || 10))
+  const { items, total } = await listSitesPage(page, pageSize)
+  return NextResponse.json({ items, total, page, pageSize })
 }
 
 export async function POST(request: Request) {

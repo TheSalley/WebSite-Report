@@ -1,16 +1,26 @@
 'use client'
 
 import * as React from 'react'
-import { ExternalLink, Globe, Pencil, Plus, Trash2, Upload } from 'lucide-react'
-import { Button, Card, Dialog, Empty, Input, Label, PageHeader, Spinner, Textarea } from '@/components/ui'
+import { ChevronLeft, ChevronRight, ExternalLink, Globe, Pencil, Plus, Trash2, Upload } from 'lucide-react'
+import { Button, Card, Dialog, Empty, Input, Label, PageHeader, Select, Spinner, Textarea } from '@/components/ui'
 import { useConfirm } from '@/components/confirm'
 import type { Site } from '@/lib/types'
 import { fetchJson, friendlyError } from '@/lib/client-fetch'
 import { displayUrl } from '@/lib/display'
 
+type SiteListResponse = {
+  items: Site[]
+  total: number
+  page: number
+  pageSize: number
+}
+
 export default function SitesPage() {
   const confirm = useConfirm()
   const [sites, setSites] = React.useState<Site[]>([])
+  const [total, setTotal] = React.useState(0)
+  const [page, setPage] = React.useState(1)
+  const [pageSize, setPageSize] = React.useState(10)
   const [loading, setLoading] = React.useState(true)
   const [error, setError] = React.useState('')
   const [editOpen, setEditOpen] = React.useState(false)
@@ -23,14 +33,21 @@ export default function SitesPage() {
 
   const load = React.useCallback(async () => {
     try {
-      setSites(await fetchJson<Site[]>('/api/sites'))
+      const data = await fetchJson<SiteListResponse>(`/api/sites?page=${page}&pageSize=${pageSize}`)
+      setSites(data.items)
+      setTotal(data.total)
+      // 删除末页最后一条后自动回退一页，避免停在空页
+      if (data.items.length === 0 && data.total > 0 && page > 1) {
+        setPage((p) => Math.max(1, p - 1))
+        return
+      }
       setError('')
     } catch (e) {
       setError(friendlyError(e))
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [page, pageSize])
 
   React.useEffect(() => { void load() }, [load])
 
@@ -63,7 +80,10 @@ export default function SitesPage() {
       if (!res.ok) throw new Error(body.error ?? '保存失败')
       setEditOpen(false)
       setError('')
-      await load()
+      // 新建的站点排在第一页最前面，编辑则停留在当前页
+      if (editing) await load()
+      else if (page === 1) await load()
+      else setPage(1)
     } catch (e) {
       setError(friendlyError(e))
     } finally {
@@ -101,13 +121,16 @@ export default function SitesPage() {
       setImportText('')
       setImportOpen(false)
       setNotice(`导入完成：新增 ${body.created ?? 0} 个，跳过 ${body.skipped ?? 0} 个`)
-      await load()
+      if (page === 1) await load()
+      else setPage(1)
     } catch (e) {
       setError(friendlyError(e))
     } finally {
       setSaving(false)
     }
   }
+
+  const totalPages = Math.max(1, Math.ceil(total / pageSize))
 
   return (
     <div className="space-y-7">
@@ -132,38 +155,64 @@ export default function SitesPage() {
       {loading ? (
         <Card className="flex justify-center py-16"><Spinner /></Card>
       ) : sites.length === 0 ? (
-        <Empty icon={<Globe className="h-7 w-7" />} title="还没有站点" description="新建一个站点，或批量导入网址清单。" />
+        <Empty
+          icon={<Globe className="h-7 w-7" />}
+          title={total > 0 ? '当前页没有站点' : '还没有站点'}
+          description={total > 0 ? '请返回上一页查看。' : '新建一个站点，或批量导入网址清单。'}
+        />
       ) : (
-        <Card className="divide-y divide-border overflow-hidden">
-          {sites.map((site) => (
-            <div key={site.id} className="grid gap-3 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto] sm:items-center">
-              <div className="min-w-0">
-                <div className="truncate font-medium">{site.name}</div>
-                {site.remark && <div className="mt-0.5 truncate text-xs text-foreground-subtle">{site.remark}</div>}
-              </div>
-              <a
-                href={site.url}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex min-w-0 items-center gap-1.5 text-sm text-foreground-muted hover:text-primary"
-              >
-                <span className="truncate">{displayUrl(site.url)}</span>
-                <ExternalLink className="h-3.5 w-3.5 shrink-0" />
-              </a>
-              <div className="flex items-center justify-between gap-2 sm:justify-end">
-                <span className="text-xs tabular-nums text-foreground-subtle">{new Date(site.createdAt).toLocaleDateString('zh-CN')}</span>
-                <div className="flex items-center gap-0.5">
-                  <Button variant="ghost" size="sm" onClick={() => openEdit(site)} aria-label={`编辑 ${site.name}`}>
-                    <Pencil className="h-3.5 w-3.5" />
-                  </Button>
-                  <Button variant="ghost" size="sm" onClick={() => remove(site)} aria-label={`删除 ${site.name}`}>
-                    <Trash2 className="h-3.5 w-3.5 text-danger" />
-                  </Button>
+        <div className="space-y-3">
+          <Card className="divide-y divide-border overflow-hidden">
+            {sites.map((site) => (
+              <div key={site.id} className="grid gap-3 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto] sm:items-center">
+                <div className="min-w-0">
+                  <div className="truncate font-medium">{site.name}</div>
+                  {site.remark && <div className="mt-0.5 truncate text-xs text-foreground-subtle">{site.remark}</div>}
+                </div>
+                <a
+                  href={site.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-w-0 items-center gap-1.5 text-sm text-foreground-muted hover:text-primary"
+                >
+                  <span className="truncate">{displayUrl(site.url)}</span>
+                  <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                </a>
+                <div className="flex items-center justify-between gap-2 sm:justify-end">
+                  <span className="text-xs tabular-nums text-foreground-subtle">{new Date(site.createdAt).toLocaleDateString('zh-CN')}</span>
+                  <div className="flex items-center gap-0.5">
+                    <Button variant="ghost" size="sm" onClick={() => openEdit(site)} aria-label={`编辑 ${site.name}`}>
+                      <Pencil className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => remove(site)} aria-label={`删除 ${site.name}`}>
+                      <Trash2 className="h-3.5 w-3.5 text-danger" />
+                    </Button>
+                  </div>
                 </div>
               </div>
+            ))}
+            </Card>
+
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between gap-3 pt-1">
+              <span className="text-xs text-foreground-subtle">共 {total} 个站点 · 第 {page} / {totalPages} 页</span>
+              <div className="flex items-center gap-2">
+                <Select
+                  value={String(pageSize)}
+                  onChange={(value) => { setPageSize(Number(value)); setPage(1) }}
+                  options={[10, 20, 50].map((n) => ({ value: String(n), label: `${n} / 页` }))}
+                  className="h-8 text-xs"
+                />
+                <Button variant="outline" size="sm" onClick={() => setPage((p) => p - 1)} disabled={page <= 1} aria-label="上一页">
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => setPage((p) => p + 1)} disabled={page >= totalPages} aria-label="下一页">
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </Button>
+              </div>
             </div>
-          ))}
-        </Card>
+          )}
+        </div>
       )}
 
       <Dialog

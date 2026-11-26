@@ -77,6 +77,57 @@ npm run rulesets:import -- rules.json --to root@<服务器IP>:/srv/app/web-repor
 - 导出文件里没有、但库里存在的额外规则默认保留，加 `--replace` 才删除；
 - 写库前自动备份（线上为同目录 `.bak-<时间>`）。
 
+### 按规则导出 / 导入
+
+只想搬几条规则（例如从线上补齐某条新规则）时，用规则级脚本，支持按规则集、分组、ruleKey 过滤：
+
+```bash
+# 导出整个规则集
+npm run rules:export -- --set 网站交付检查 --out delivery.json
+
+# 只导出 Elementor 相关规则，或按 ruleKey 通配
+npm run rules:export -- --group "Elementor 板块"
+npm run rules:export -- --key "delivery.elementor.*"
+
+# 从线上库导出；只导出已启用规则，或排除部分 ruleKey
+npm run rules:export -- --from root@<服务器IP> --out delivery.json
+npm run rules:export -- --enabled-only
+npm run rules:export -- --key "delivery.*,!delivery.sitemap"
+
+# 导入前先看差异，再正式写入
+npm run rules:import -- delivery.json --dry-run
+npm run rules:import -- delivery.json
+
+# 导入到线上
+npm run rules:import -- delivery.json --to root@<服务器IP>:/srv/app/web-report-data/reports.db
+```
+
+完整参数（`node scripts/rules.mjs help` 也可查看）：
+
+| 导出选项 | 说明 |
+| --- | --- |
+| `--set <名称>` | 只导出指定规则集，可重复或逗号分隔，支持 `*` |
+| `--group <分组>` | 只导出指定分组，支持 `*` 与 `!` 取反 |
+| `--key <ruleKey>` | 按 ruleKey 过滤，支持 `*` 与 `!` 取反 |
+| `--name <规则名>` | 按规则名称过滤 |
+| `--enabled-only` | 只导出已启用的规则 |
+| `--out <文件>` | 输出文件，默认 `rules-<时间>.json` |
+| `--from <host[:db]>` | 从服务器导出；不写则读本地库，省略 `:db` 时自动查找 `reports.db` |
+| `--dry-run` | 只打印结果，不写文件 |
+
+导入选项：
+
+| 选项 | 说明 |
+| --- | --- |
+| `--to <host:db>` | 导入到服务器数据库，自动备份、上传并重启服务 |
+| `--dry-run` | 只显示差异，不写库 |
+| `--replace` | 删除目标规则集中文件未包含的规则 |
+| `--update-set-meta` | 同时同步规则集说明与 `scanPages` |
+| `--no-create-sets` | 规则集不存在时报错，而不是新建 |
+| `--no-restart` | 远程导入后不重启服务 |
+
+规则级导入按「规则集名称 + ruleKey」匹配，同样保留原 `id`；规则集不存在时自动新建。规则集说明与 `scanPages` 默认不动，需要同步时加 `--update-set-meta`。文件未指定 `sortOrder` 时，已有规则保持原位置、新规则追加到末尾。也可以直接导入 `rulesets:export` 生成的整包文件。
+
 ## 服务器部署
 
 ```bash

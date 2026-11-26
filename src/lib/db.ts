@@ -143,6 +143,7 @@ export function getDb(): DatabaseSync {
     migrateNoIndexRuleScope(db)
     migrateNoIndexResults(db)
     migrateAddSiteTitleFaviconRule(db)
+    migrateAddElementorCaptchaRule(db)
     migrateContractDeliverableKinds(db)
     migrateGTranslateCheck(db)
     migratePrivacyPolicyDeliverable(db)
@@ -639,6 +640,66 @@ function migrateNoIndexResults(sqlite: DatabaseSync): void {
   }
 }
 
+
+/**
+ * 新增 Elementor 人机验证码检测规则：写入内置「网站交付检查」的 Elementor 板块分组。
+ * 仅在规则缺失时插入，避免覆盖用户对规则集的后续调整。
+ */
+function migrateAddElementorCaptchaRule(sqlite: DatabaseSync): void {
+  const marker = 'migration.elementorCaptchaRule.v1'
+  const done = sqlite.prepare('SELECT value FROM settings WHERE key = ?').get(marker) as SqlRow | undefined
+  if (done) return
+
+  const def = BUILTIN_RULE_SETS.find((item) => item.name === '网站交付检查')
+  const seed = def?.rules.find((rule) => rule.ruleKey === 'delivery.elementor.captcha')
+  const rs = sqlite
+    .prepare('SELECT id FROM rule_sets WHERE name = ? AND isBuiltin = 1')
+    .get('网站交付检查') as { id: number } | undefined
+
+  sqlite.exec('BEGIN')
+  try {
+    if (rs && seed) {
+      const exists = sqlite
+        .prepare('SELECT 1 AS found FROM rules WHERE ruleSetId = ? AND ruleKey = ?')
+        .get(rs.id, seed.ruleKey) as SqlRow | undefined
+      if (!exists) {
+        const nextSort = sqlite
+          .prepare('SELECT COALESCE(MAX(sortOrder), -1) + 1 AS n FROM rules WHERE ruleSetId = ?')
+          .get(rs.id) as SqlRow
+        sqlite
+          .prepare(
+            `INSERT INTO rules (ruleSetId, groupName, ruleKey, name, enabled, description, deliverable, scope, kind, params, sortOrder)
+             VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)`
+          )
+          .run(
+            rs.id,
+            seed.groupName,
+            seed.ruleKey,
+            seed.name,
+            seed.description ?? null,
+            seed.deliverable ?? DELIVERABLE_PRESETS[seed.ruleKey] ?? '',
+            seed.scope ?? 'site',
+            seed.kind ?? 'check',
+            JSON.stringify(seed.params ?? {}),
+            num(nextSort.n)
+          )
+      }
+      // 规则集说明同步为包含人机验证码检查的最新文案（仅在仍为内置旧文案时更新）
+      const oldText =
+        '网站交付前的质量检查：验证 H1 标题存在且唯一，检查首页站点 Title / Favicon 与全站 No-Index，扫描 Elementor 板块是否残留同时隐藏于桌面与移动端的元素；H1、No-Index 与隐藏板块按 wp-sitemap.xml 的页面/新闻/产品链接逐页检查，其他页面级规则按模板去重取代表页。'
+      if (def) {
+        sqlite
+          .prepare('UPDATE rule_sets SET description = ?, updatedAt = ? WHERE id = ? AND description = ?')
+          .run(def.description, new Date().toISOString(), rs.id, oldText)
+      }
+    }
+    sqlite.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, '1')").run(marker)
+    sqlite.exec('COMMIT')
+  } catch (err) {
+    sqlite.exec('ROLLBACK')
+    throw err
+  }
+}
 
 /** 新增首页站点 Title / Favicon 检测规则 */
 function migrateAddSiteTitleFaviconRule(sqlite: DatabaseSync): void {

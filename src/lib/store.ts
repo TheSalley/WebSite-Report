@@ -90,8 +90,22 @@ function normalizeUrl(url: string): string {
 
 // ── 站点 ──
 
+/** 全量站点（按 id 倒序，最近添加的在前；与分页查询保持一致） */
 export async function listSites(): Promise<SiteRow[]> {
-  return getDb().prepare('SELECT * FROM sites ORDER BY id').all() as unknown as SiteRow[]
+  return getDb().prepare('SELECT * FROM sites ORDER BY id DESC').all() as unknown as SiteRow[]
+}
+
+/** 分页查询站点（按 id 倒序，最近添加的在前面） */
+export async function listSitesPage(
+  page: number,
+  pageSize: number
+): Promise<{ items: SiteRow[]; total: number }> {
+  const sqlite = getDb()
+  const total = (sqlite.prepare('SELECT COUNT(*) AS c FROM sites').get() as SqlRow).c as number
+  const items = sqlite
+    .prepare('SELECT * FROM sites ORDER BY id DESC LIMIT ? OFFSET ?')
+    .all(pageSize, (page - 1) * pageSize) as unknown as SiteRow[]
+  return { items, total }
 }
 
 export async function getSite(id: number): Promise<SiteRow | null> {

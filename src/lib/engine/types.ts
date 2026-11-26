@@ -1,6 +1,18 @@
 import type { Page, APIRequestContext } from 'playwright'
 import type { ElementorHiddenItem, SitemapContentCounts } from '../types'
 
+/** Elementor 表单及其防刷字段信息（人机验证码检查使用） */
+export interface ElementorFormInfo {
+  /** 表单 id（Elementor 生成的随机 id，可能为空） */
+  id: string
+  /** 表单名称（data-name 或 name 属性） */
+  name: string
+  /** 是否包含 class 为 elementor-field-type-anti_spam_captcha 的字段 */
+  hasCaptcha: boolean
+  /** 表单内的验证类字段类型（如 anti_spam_captcha、recaptcha_v3） */
+  captchaTypes: string[]
+}
+
 /** 页面快照：一次浏览器检测采集到的全部原始数据，供所有规则共享 */
 export interface PageSnapshot {
   /** 最终 URL（可能经历重定向） */
@@ -17,6 +29,10 @@ export interface PageSnapshot {
   h1s: string[]
   /** Elementor 中同时含 elementor-hidden-desktop 与 elementor-hidden-mobile class 的元素（桌面+移动端同时隐藏） */
   elementorHiddenBoth: ElementorHiddenItem[]
+  /** 页面内 Elementor 表单（含每个表单是否启用防刷人机验证码） */
+  elementorForms: ElementorFormInfo[]
+  /** 页面内 class 为 elementor-field-type-anti_spam_captcha 的元素数量 */
+  elementorCaptchaCount: number
   /** 模板签名：过滤实例噪音（page-id/postid/slug 等）后的 body class 集合，用于模板级去重 */
   templateSignature: string
   /** 页面内全部链接 href */

@@ -490,10 +490,21 @@ export async function buildReportHtml(data: ReportData): Promise<string> {
         detail: page.items.slice(0, 5).map(describeElementorItem).join('；') + (page.items.length > 5 ? ` 等 ${page.items.length} 个` : '')
       })
     }
+    const captchaPages = data.siteData?.['delivery.elementor.captcha']?.pages ?? []
+    for (const page of captchaPages) {
+      if (page.missing.length === 0) continue
+      issueRows.push({
+        type: 'Elementor 人机验证码',
+        page: page.url,
+        problem: `${page.missing.length} / ${page.forms} 个表单未开启人机验证码`,
+        detail: page.missing.slice(0, 5).join('、') + (page.missing.length > 5 ? ` 等 ${page.missing.length} 个` : '')
+      })
+    }
     for (const r of reportResults) {
       const isAggregatedSiteRule =
         r.ruleKey === 'delivery.h1.count' ||
         r.ruleKey === 'delivery.elementor.hidden-both' ||
+        r.ruleKey === 'delivery.elementor.captcha' ||
         SITE_SUMMARY_RULE_KEYS.has(r.ruleKey)
       if (!r.ruleKey.startsWith('delivery.') && !SITE_SUMMARY_RULE_KEYS.has(r.ruleKey)) continue
       if (isAggregatedSiteRule) continue
@@ -509,6 +520,12 @@ export async function buildReportHtml(data: ReportData): Promise<string> {
     }
     if (elPages.length === 0) {
       const r = reportResults.find((item) => item.ruleKey === 'delivery.elementor.hidden-both')
+      if (r && (r.status === 'fail' || r.status === 'warn')) {
+        issueRows.push({ type: r.ruleName, page: r.pageUrl, problem: r.actualValue || '检测异常', detail: r.description })
+      }
+    }
+    if (captchaPages.length === 0) {
+      const r = reportResults.find((item) => item.ruleKey === 'delivery.elementor.captcha')
       if (r && (r.status === 'fail' || r.status === 'warn')) {
         issueRows.push({ type: r.ruleName, page: r.pageUrl, problem: r.actualValue || '检测异常', detail: r.description })
       }

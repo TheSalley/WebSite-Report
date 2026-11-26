@@ -8,7 +8,9 @@
     "start": "next start",
     "lint": "eslint",
     "rulesets:export": "node --no-warnings scripts/export-rulesets.mjs",
-    "rulesets:import": "node --no-warnings scripts/import-rulesets.mjs"
+    "rulesets:import": "node --no-warnings scripts/import-rulesets.mjs",
+    "rules:export": "node --no-warnings scripts/rules.mjs export",
+    "rules:import": "node --no-warnings scripts/rules.mjs import"
   },
   "dependencies": {
     "lucide-react": "^1.45.0",

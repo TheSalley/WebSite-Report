@@ -70,7 +70,12 @@ export interface RunningTaskState {
 const runningTasks = new Map<number, RunningTaskState>()
 
 /** 需要按 sitemap 内容链接逐页检查的站点级规则（H1、Elementor 隐藏板块、No-Index） */
-const CONTENT_SNAPSHOT_RULE_KEYS = new Set(['delivery.h1.count', 'delivery.elementor.hidden-both', 'seo.noindex.disabled'])
+const CONTENT_SNAPSHOT_RULE_KEYS = new Set([
+  'delivery.h1.count',
+  'delivery.elementor.hidden-both',
+  'delivery.elementor.captcha',
+  'seo.noindex.disabled'
+])
 
 /** 功能产物结果（如 PageSpeed 截图）：与检测结果同表保存，但不参与通过/失败统计 */
 function artifactResult(

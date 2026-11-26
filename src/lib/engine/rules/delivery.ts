@@ -100,6 +100,92 @@ export const deliveryRules: Record<string, RuleHandler> = {
     }
   },
 
+  /**
+   * 交付检查（站点级聚合）：Elementor 表单人机验证码
+   * 判定：页面存在 Elementor 表单时，表单内应包含 class 为
+   * elementor-field-type-anti_spam_captcha 的字段（Elementor 内置防刷验证码）。
+   */
+  'delivery.elementor.captcha': async ({ pageSnapshots }) => {
+    const pages = pageSnapshots ?? []
+    if (pages.length === 0) {
+      return {
+        status: 'fail',
+        actual: '无页面数据',
+        expected: '至少 1 个含 Elementor 表单的页面可检测',
+        description: '未采集到任何页面快照（sitemap 无内容链接或页面加载失败），无法检查 Elementor 人机验证码'
+      }
+    }
+
+    const rows = pages
+      .map((p) => {
+        const forms = p.snapshot.elementorForms ?? []
+        const captchaForms = forms.filter((f) => f.hasCaptcha).length
+        const captchaFields = p.snapshot.elementorCaptchaCount ?? 0
+        const missing = forms
+          .map((f, i) => ({ f, i }))
+          .filter(({ f }) => !f.hasCaptcha)
+          .map(({ f, i }) => f.name || f.id || `第 ${i + 1} 个表单`)
+        return {
+          url: pagePathShort(p.url),
+          formCount: forms.length,
+          captchaForms,
+          captchaFields,
+          missing
+        }
+      })
+      .filter((r) => r.formCount > 0)
+
+    const data = {
+      pages: rows.map((r) => ({
+        url: r.url,
+        forms: r.formCount,
+        captchaForms: r.captchaForms,
+        captchaFields: r.captchaFields,
+        missing: r.missing.slice(0, 8)
+      }))
+    }
+
+    if (rows.length === 0) {
+      return {
+        status: 'pass',
+        actual: '未发现 Elementor 表单',
+        expected: '含 Elementor 表单的页面应开启人机验证码',
+        description: `全部 ${pages.length} 个页面均未发现 Elementor 表单，无需人机验证码`,
+        data
+      }
+    }
+
+    const totalForms = rows.reduce((n, r) => n + r.formCount, 0)
+    const totalCaptchaForms = rows.reduce((n, r) => n + r.captchaForms, 0)
+    const missingPages = rows.filter((r) => r.missing.length > 0)
+    const missingForms = rows.reduce((n, r) => n + r.missing.length, 0)
+    if (missingForms === 0) {
+      const totalFields = rows.reduce((n, r) => n + r.captchaFields, 0)
+      const fieldText = totalFields > 0
+        ? `已检测到 ${totalFields} 个 class 为 elementor-field-type-anti_spam_captcha 的元素`
+        : '表单已开启人机验证'
+      return {
+        status: 'pass',
+        actual: `${rows.length} 个页面 ${totalForms} 个表单已开启人机验证`,
+        expected: 'Elementor 表单包含 elementor-field-type-anti_spam_captcha 字段',
+        description: `${rows.length} 个页面共 ${totalForms} 个 Elementor 表单均已开启人机验证码；${fieldText}`,
+        data
+      }
+    }
+
+    const detail = missingPages
+      .map((r) => `${r.url}（${r.missing.slice(0, 3).join('、')}${r.missing.length > 3 ? ` 等 ${r.missing.length} 个` : ''}）`)
+      .slice(0, 6)
+      .join('；')
+    return {
+      status: 'fail',
+      actual: `${totalForms} 个表单中 ${totalForms - totalCaptchaForms} 个未开启人机验证`,
+      expected: 'Elementor 表单包含 elementor-field-type-anti_spam_captcha 字段',
+      description: `发现未开启人机验证码的 Elementor 表单：${detail}${missingPages.length > 6 ? ' 等' : ''}；请在表单字段中添加「人机验证（Anti-Spam Captcha）」`,
+      data
+    }
+  },
+
   /** 交付检查：Sitemap（站点级，仅执行一次）——WordPress wp-sitemap.xml 可访问且含有效 URL */
   'delivery.sitemap': async ({ snapshot, pageSet }) => {
     // 优先复用页面枚举阶段已采集的数据（整站检查不重复抓取，避免被源站限流）

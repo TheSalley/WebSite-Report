@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight, Play, RefreshCw, ShieldCheck, Trash2 } from 
 import { Button, Card, Dialog, Empty, PageHeader, Select, Spinner, StatusBadge } from '@/components/ui'
 import { useConfirm } from '@/components/confirm'
 import { TaskProgressBar } from '@/components/task-progress'
+import { SitePicker } from '@/components/site-picker'
 import type { RuleSet, Site } from '@/lib/types'
 import type { TaskRow } from '@/lib/runs-view'
 import { fmtTime } from '@/lib/runs-view'
@@ -75,7 +76,9 @@ export default function RunsPage() {
   }, [load])
 
   const openStart = () => {
-    setSiteId(sites[0] ? String(sites[0].id) : '')
+    // 默认选中最近添加的站点（与列表顺序一致）
+    const newest = sites.reduce<Site | null>((best, s) => (!best || s.id > best.id ? s : best), null)
+    setSiteId(newest ? String(newest.id) : '')
     setRuleSetId(ruleSets[0] ? String(ruleSets[0].id) : '')
     setStartOpen(true)
   }
@@ -254,15 +257,10 @@ export default function RunsPage() {
         }
       >
         <div className="space-y-4">
-          <label className="block space-y-1.5">
-            <span className="text-sm font-medium">站点</span>
-            <Select
-              value={siteId}
-              onChange={setSiteId}
-              options={sites.map((site) => ({ value: String(site.id), label: `${site.name} — ${displayUrl(site.url)}` }))}
-              className="w-full"
-            />
-          </label>
+          <div className="space-y-1.5">
+            <span className="block text-sm font-medium">站点</span>
+            <SitePicker sites={sites} value={siteId} onChange={setSiteId} autoFocus />
+          </div>
           <label className="block space-y-1.5">
             <span className="text-sm font-medium">规则分组</span>
             <Select

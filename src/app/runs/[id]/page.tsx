@@ -315,7 +315,7 @@ export default function TaskDetailPage() {
                     ? `，sitemap 共 ${task.pageSet.locTotal} 个 URL`
                     : ''}
                 {task.pageSet.contentCheck && task.pageSet.contentPageCount
-                  ? `。H1 / 隐藏板块逐页检查 ${task.pageSet.contentPageCount} 个内容链接。`
+                  ? `。H1 / 隐藏板块 / 人机验证码逐页检查 ${task.pageSet.contentPageCount} 个内容链接。`
                   : '。'}
               </p>
               <ul className="divide-y divide-border text-xs">

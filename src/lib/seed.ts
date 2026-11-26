@@ -262,6 +262,12 @@ const deliveryRuleDefs: SeedRule[] = [
     ruleKey: 'seo.site.title-favicon',
     name: '站点 Title / Favicon 检查（首页）',
     scope: 'site'
+  },
+  {
+    groupName: GROUP_DELIVERY_ELEMENTOR,
+    ruleKey: 'delivery.elementor.captcha',
+    name: 'Elementor 人机验证码检查',
+    scope: 'site'
   }
 ]
 /** 内置规则集定义 */
@@ -282,7 +288,7 @@ export const BUILTIN_RULE_SETS: BuiltinRuleSetDef[] = [
   },
   {
     name: '网站交付检查',
-    description: '网站交付前的质量检查：验证 H1 标题存在且唯一，检查首页站点 Title / Favicon 与全站 No-Index，扫描 Elementor 板块是否残留同时隐藏于桌面与移动端的元素；H1、No-Index 与隐藏板块按 wp-sitemap.xml 的页面/新闻/产品链接逐页检查，其他页面级规则按模板去重取代表页。',
+    description: '网站交付前的质量检查：验证 H1 标题存在且唯一，检查首页站点 Title / Favicon 与全站 No-Index，扫描 Elementor 板块是否残留同时隐藏于桌面与移动端的元素，并检查 Elementor 表单是否开启人机验证码（elementor-field-type-anti_spam_captcha）；H1、No-Index、隐藏板块与人机验证码按 wp-sitemap.xml 的页面/新闻/产品链接逐页检查，其他页面级规则按模板去重取代表页。',
     scanPages: true,
     rules: deliveryRuleDefs
   }
@@ -597,7 +603,8 @@ export const DELIVERABLE_PRESETS: Record<string, string> = {
   'delivery.sitemap': '已配置站点地图（wp-sitemap.xml 可访问，含页面/新闻/产品）',
   'delivery.h1.count': '每页 H1 标签唯一且已设置',
   'artifact.pagespeed.shots': '已生成 PageSpeed 移动端/桌面端得分截图',
-  'delivery.elementor.hidden-both': '已清理同时隐藏于桌面与移动端的 Elementor 板块'
+  'delivery.elementor.hidden-both': '已清理同时隐藏于桌面与移动端的 Elementor 板块',
+  'delivery.elementor.captcha': 'Elementor 表单已开启人机验证码（anti_spam_captcha）'
 }
 
 /** 获取规则预设交付成果文案（无预设返回空串） */

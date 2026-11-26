@@ -108,6 +108,17 @@ export interface ElementorHiddenItem {
 export interface SiteDataByRuleKey {
   'delivery.h1.count'?: { pages: { url: string; h1s: string[] }[] }
   'delivery.elementor.hidden-both'?: { pages: { url: string; items: ElementorHiddenItem[] }[] }
+  /** Elementor 表单人机验证码检查：逐页记录表单与验证字段情况 */
+  'delivery.elementor.captcha'?: {
+    pages: {
+      url: string
+      forms: number
+      captchaForms: number
+      captchaFields: number
+      /** 有表单但缺少人机验证码的表单名称/序号 */
+      missing: string[]
+    }[]
+  }
   'delivery.sitemap'?: unknown
   /** 首页站点 Title 与 Favicon 原始值（报告展示具体值与图标） */
   'seo.site.title-favicon'?: { title?: string; faviconUrl?: string }
