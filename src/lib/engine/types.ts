@@ -1,5 +1,5 @@
 import type { Page, APIRequestContext } from 'playwright'
-import type { ElementorHiddenItem, SitemapContentCounts } from '../types'
+import type { ElementorHiddenItem, SitemapContentCounts, SitemapContentUrls } from '../types'
 
 /** Elementor 表单及其防刷字段信息（人机验证码检查使用） */
 export interface ElementorFormInfo {
@@ -7,6 +7,8 @@ export interface ElementorFormInfo {
   id: string
   /** 表单名称（data-name 或 name 属性） */
   name: string
+  /** 表单结构签名：字段类型 + 名称，用于识别多页复用的同一个小部件 */
+  signature: string
   /** 是否包含 class 为 elementor-field-type-anti_spam_captcha 的字段 */
   hasCaptcha: boolean
   /** 表单内的验证类字段类型（如 anti_spam_captcha、recaptcha_v3） */
@@ -43,6 +45,21 @@ export interface PageSnapshot {
   hasViewport: boolean
   /** 是否存在 Google 翻译插件浮动组件（DOM id: gt_float_wrapper） */
   hasGTranslate: boolean
+  /** 页面内检测到的 GA / GTM 标识（脚本 URL、内联片段、dataLayer 数据） */
+  analytics: {
+    /** Google Analytics 测量 ID（G-XXXX / UA-XXXX / GT-XXXX） */
+    gaIds: string[]
+    /** Google Tag Manager 容器 ID（GTM-XXXX） */
+    gtmIds: string[]
+    /** 是否通过 gtag.js 或 GA4 脚本加载 */
+    hasGtagScript: boolean
+    /** 是否通过 GTM 容器脚本加载 */
+    hasGtmScript: boolean
+    /** 是否观察到发往 Google Analytics 的统计请求 */
+    hasGaRequest: boolean
+    /** 是否观察到发往 Google Tag Manager 的请求 */
+    hasGtmRequest: boolean
+  }
   /** charset 声明值（小写） */
   charset: string
   /** 页面加载性能指标（ms） */
@@ -74,6 +91,7 @@ export interface RuleContext {
     locTotal: number
     candidateCount: number
     contentCounts?: SitemapContentCounts
+    contentUrls?: SitemapContentUrls
   }
   /** 逐页采集成功的快照（页面级规则页面 + H1/隐藏板块补充的内容链接） */
   pageSnapshots?: { url: string; snapshot: PageSnapshot }[]

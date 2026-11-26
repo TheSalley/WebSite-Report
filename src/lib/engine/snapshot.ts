@@ -71,21 +71,74 @@ export async function captureSnapshot(page: Page): Promise<PageSnapshot> {
       const elementorForms = Array.from(document.querySelectorAll('form'))
         .filter((f) => f.classList.contains('elementor-form') || f.querySelector('.elementor-form-fields-wrapper, .elementor-fields-wrapper'))
         .map((f) => {
-          const types = Array.from(new Set(
-            Array.from(f.querySelectorAll('[class]')).flatMap((el) =>
-              Array.from(el.classList)
-                .filter((c) => c.startsWith('elementor-field-type-'))
-                .map((c) => c.slice('elementor-field-type-'.length))
+          const typeOf = (el: Element): string => {
+            const found = Array.from(el.classList).find((c) => c.startsWith('elementor-field-type-'))
+            return found ? found.slice('elementor-field-type-'.length) : ''
+          }
+          const fieldRoots = Array.from(
+            f.querySelectorAll('.elementor-field-group, .elementor-field')
+          ).filter((el) => typeOf(el))
+          const fieldNodes = fieldRoots.length > 0 ? fieldRoots : Array.from(f.querySelectorAll('[class]')).filter((el) => typeOf(el))
+          // 排除验证类字段：开启/关闭人机验证不应改变表单身份
+          const fields = fieldNodes
+            .map((el) => ({
+              type: typeOf(el),
+              name:
+                el.querySelector('input, textarea, select')?.getAttribute('name') ||
+                el.getAttribute('data-field-id') ||
+                el.getAttribute('data-id') ||
+                ''
+            }))
+            .filter((field) => field.type && field.type !== 'anti_spam_captcha' && !/captcha|anti_spam/.test(field.type))
+          const allTypes = Array.from(
+            new Set(
+              Array.from(f.querySelectorAll('[class]')).flatMap((el) =>
+                Array.from(el.classList)
+                  .filter((c) => c.startsWith('elementor-field-type-'))
+                  .map((c) => c.slice('elementor-field-type-'.length))
+              )
             )
-          ))
+          )
+          const id = f.id || ''
+          const name = f.getAttribute('data-name') || f.getAttribute('name') || ''
+          const fieldSignature = fields.map((field) => `${field.type}:${field.name}`).join('|')
           return {
-            id: f.id || '',
-            name: f.getAttribute('data-name') || f.getAttribute('name') || '',
-            hasCaptcha: types.includes('anti_spam_captcha') || f.querySelector('.' + CAPTCHA_CLASS) !== null,
-            captchaTypes: types.filter((t) => /captcha|anti_spam/.test(t))
+            id,
+            name,
+            // 名称 + 字段结构用于识别多页复用的同一表单（如侧边询盘），避免按页面重复计数
+            signature: name ? `name:${name}|fields:${fieldSignature}` : id ? `id:${id}` : `fields:${fieldSignature}`,
+            hasCaptcha: allTypes.includes('anti_spam_captcha') || f.querySelector('.' + CAPTCHA_CLASS) !== null,
+            captchaTypes: allTypes.filter((t) => /captcha|anti_spam/.test(t))
           }
         })
       const elementorCaptchaCount = document.querySelectorAll('.' + CAPTCHA_CLASS).length
+      // GA / GTM：从脚本地址、内联配置与 gtag/dataLayer 中提取标识，供交付检查判定
+      const scriptSources = Array.from(document.querySelectorAll('script[src]'))
+        .map((s) => s.getAttribute('src') || '')
+        .filter(Boolean)
+      const inlineScripts = Array.from(document.querySelectorAll('script:not([src])'))
+        .map((s) => s.textContent || '')
+        .join('\n')
+      const html = document.documentElement.outerHTML || ''
+      const analyticsText = [scriptSources.join('\n'), inlineScripts, html].join('\n')
+      const gaIds = Array.from(
+        new Set(
+          (analyticsText.match(/\b(?:G|UA|GT)-[A-Z0-9]{4,}\b/g) ?? []).map((id) => id.toUpperCase())
+        )
+      ).filter((id) => !/^GTM-/.test(id))
+      const gtmIds = Array.from(
+        new Set((analyticsText.match(/\bGTM-[A-Z0-9]{4,}\b/g) ?? []).map((id) => id.toUpperCase()))
+      )
+      const gtagSrc = scriptSources.some((src) => /googletagmanager\.com\/gtag\/js|google-analytics\.com\/analytics\.js/i.test(src))
+      const gtmSrc = scriptSources.some((src) => /googletagmanager\.com\/gtm\.js/i.test(src))
+      const analytics = {
+        gaIds,
+        gtmIds,
+        hasGtagScript: gtagSrc,
+        hasGtmScript: gtmSrc,
+        hasGaRequest: false,
+        hasGtmRequest: false
+      }
       const templateClasses = Array.from(document.body.classList)
         .filter((c) => c && !/^(?:(?:postid|attachment|product-id|page|post)-\d+|(?:category|tag|term|tax)-|slug-)/.test(c))
         .sort()
@@ -104,6 +157,7 @@ export async function captureSnapshot(page: Page): Promise<PageSnapshot> {
         bodyText: text(document.body),
         hasViewport: !!document.querySelector('meta[name="viewport"]'),
         hasGTranslate: document.getElementById('gt_float_wrapper') !== null,
+        analytics,
         charset: (document.characterSet || '').toLowerCase()
       }
     })
@@ -121,6 +175,14 @@ export async function captureSnapshot(page: Page): Promise<PageSnapshot> {
       bodyText: '',
       hasViewport: false,
       hasGTranslate: false,
+      analytics: {
+        gaIds: [],
+        gtmIds: [],
+        hasGtagScript: false,
+        hasGtmScript: false,
+        hasGaRequest: false,
+        hasGtmRequest: false
+      },
       charset: ''
     }))
 
@@ -134,6 +196,36 @@ export async function captureSnapshot(page: Page): Promise<PageSnapshot> {
     consoleErrors: [],
     mixedContents: [],
     requests: []
+  }
+  // GA / GTM 也会以网络请求形式出现（如 gtm.js、gtag/js、collect 信标）
+  const analyticsRequests = network.requests.filter((req) =>
+    /googletagmanager\.com|google-analytics\.com|analytics\.google\.com/i.test(req.url)
+  )
+  const gaRequests = analyticsRequests.filter(
+    (req) => !/googletagmanager\.com\/gtm\.js/i.test(req.url) && !/^https?:\/\/[^/]*googletagmanager\.com\/gtm\//i.test(req.url)
+  )
+  const gtmRequests = analyticsRequests.filter((req) => /googletagmanager\.com\/gtm\.js/i.test(req.url))
+  const analytics = {
+    ...dom.analytics,
+    hasGaRequest: gaRequests.length > 0,
+    hasGtmRequest: gtmRequests.length > 0,
+    gaIds: Array.from(
+      new Set([
+        ...dom.analytics.gaIds,
+        ...(gaRequests.flatMap((req) => req.url.match(/\b(?:G|UA|GT)-[A-Z0-9]{4,}\b/g) ?? []) as string[])
+      ])
+    ).map((id) => id.toUpperCase()),
+    gtmIds: Array.from(
+      new Set([
+        ...dom.analytics.gtmIds,
+        ...(gtmRequests.flatMap((req) => req.url.match(/\bGTM-[A-Z0-9]{4,}\b/g) ?? []) as string[])
+      ])
+    ).map((id) => id.toUpperCase()),
+    hasGtmScript:
+      dom.analytics.hasGtmScript || gtmRequests.length > 0,
+    hasGtagScript:
+      dom.analytics.hasGtagScript ||
+      gaRequests.some((req) => /googletagmanager\.com\/gtag\/js|google-analytics\.com\/analytics\.js/i.test(req.url))
   }
 
   return {
@@ -151,6 +243,7 @@ export async function captureSnapshot(page: Page): Promise<PageSnapshot> {
     bodyText: dom.bodyText,
     hasViewport: dom.hasViewport,
     hasGTranslate: dom.hasGTranslate,
+    analytics,
     charset: dom.charset,
     perf,
     network

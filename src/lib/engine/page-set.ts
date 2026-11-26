@@ -1,6 +1,6 @@
 import { newPage } from './browser'
 import { logInfo, logWarn } from '../logger'
-import type { SitemapContentCounts } from '../types'
+import type { SitemapContentCounts, SitemapContentUrls } from '../types'
 
 export interface PageInfo {
   url: string
@@ -16,6 +16,8 @@ export interface PageSetResult {
   locTotal: number
   /** 页面/新闻/产品数量（taxonomy、用户、其他 CPT 不计入） */
   contentCounts: SitemapContentCounts
+  /** 页面/新闻/产品的全部链接（按类型分组，用于报告明细展示） */
+  contentUrls: SitemapContentUrls
   /** 页面/新闻/产品的全部链接（按 sitemap 顺序去重，主页始终在首位） */
   contentPages: string[]
   /** 去重后的代表页（主页优先；仅来自页面/新闻/产品 sitemap） */
@@ -160,9 +162,9 @@ export function classifySitemap(url: string): SitemapContentKind {
   return 'other'
 }
 
-/** 只统计页面、新闻（post）、产品；分类/用户/其他 CPT 不计入 */
-export function countSitemapContent(groups: SitemapGroup[]): SitemapContentCounts {
-  const counts: SitemapContentCounts = { pages: 0, posts: 0, products: 0 }
+/** 按类型收集页面、新闻、产品 URL：同类型内按归一化地址去重，并保持 sitemap 顺序 */
+export function collectSitemapContentUrls(groups: SitemapGroup[]): SitemapContentUrls {
+  const urls: SitemapContentUrls = { pages: [], posts: [], products: [] }
   const seen: Record<'page' | 'post' | 'product', Set<string>> = {
     page: new Set(),
     post: new Set(),
@@ -176,10 +178,21 @@ export function countSitemapContent(groups: SitemapGroup[]): SitemapContentCount
       const key = normUrl(loc)
       if (dedupe.has(key)) continue
       dedupe.add(key)
-      if (kind === 'page') counts.pages++
-      else if (kind === 'post') counts.posts++
-      else counts.products++
+      if (kind === 'page') urls.pages.push(loc)
+      else if (kind === 'post') urls.posts.push(loc)
+      else urls.products.push(loc)
     }
+  }
+  return urls
+}
+
+/** 只统计页面、新闻（post）、产品；分类/用户/其他 CPT 不计入 */
+export function countSitemapContent(groups: SitemapGroup[]): SitemapContentCounts {
+  const urls = collectSitemapContentUrls(groups)
+  const counts: SitemapContentCounts = {
+    pages: urls.pages.length,
+    posts: urls.posts.length,
+    products: urls.products.length
   }
   return counts
 }
@@ -257,6 +270,7 @@ export async function buildPageSet(baseUrl: string, opts: BuildPageSetOptions = 
       candidateCount: 1,
       locTotal: 0,
       contentCounts: { pages: 0, posts: 0, products: 0 },
+      contentUrls: { pages: [], posts: [], products: [] },
       contentPages: [baseUrl],
       pages: [{ url: baseUrl, templateSignature: '' }]
     }
@@ -271,11 +285,17 @@ export async function buildPageSet(baseUrl: string, opts: BuildPageSetOptions = 
   let sitemaps: string[] = []
   let locTotal = 0
   let contentCounts: SitemapContentCounts = { pages: 0, posts: 0, products: 0 }
+  let contentUrls: SitemapContentUrls = { pages: [], posts: [], products: [] }
   try {
     sitemaps = getSitemapUrls(origin)
     const groups = await collectSitemapGroups(sitemaps)
     locTotal = groups.reduce((n, g) => n + g.locs.length, 0)
-    contentCounts = countSitemapContent(groups)
+    contentUrls = collectSitemapContentUrls(groups)
+    contentCounts = {
+      pages: contentUrls.pages.length,
+      posts: contentUrls.posts.length,
+      products: contentUrls.products.length
+    }
     // H1 / Elementor 等检测只使用页面、新闻、产品这三类 sitemap 的链接
     const contentGroups = groups.filter((g) => classifySitemap(g.url) !== 'other')
     for (const g of contentGroups) {
@@ -365,6 +385,7 @@ export async function buildPageSet(baseUrl: string, opts: BuildPageSetOptions = 
     candidateCount: collectRepresentatives ? candidates.length : contentPages.length,
     locTotal,
     contentCounts,
+    contentUrls,
     contentPages,
     pages: reps
   }

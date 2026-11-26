@@ -319,6 +319,7 @@ async function runInBackground(taskId: number, url: string, scanPages: boolean, 
           candidateCount: pageSetResult.candidateCount,
           locTotal: pageSetResult.locTotal,
           contentCounts: pageSetResult.contentCounts,
+          contentUrls: pageSetResult.contentUrls,
           contentPageCount: pageSetResult.contentPages.length,
           contentCheck: Boolean(snapshotPages),
           representatives: pageSetResult.pages.map((p) => ({ url: p.url, templateSignature: p.templateSignature }))
@@ -353,7 +354,8 @@ async function runInBackground(taskId: number, url: string, scanPages: boolean, 
               sitemaps: pageSetResult.sitemaps,
               locTotal: pageSetResult.locTotal,
               candidateCount: pageSetResult.candidateCount,
-              contentCounts: pageSetResult.contentCounts
+              contentCounts: pageSetResult.contentCounts,
+              contentUrls: pageSetResult.contentUrls
             }
           : undefined,
         signal: state.signal,

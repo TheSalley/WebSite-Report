@@ -56,17 +56,17 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
       {children}
       {pending && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => settle(false)} />
+          <div className="absolute inset-0 bg-[#17110f]/60 backdrop-blur-md" onClick={() => settle(false)} />
           <div
             role="alertdialog"
             aria-modal="true"
             aria-labelledby="app-confirm-title"
             aria-describedby={pending.description ? 'app-confirm-description' : undefined}
-            className="relative w-full max-w-sm rounded-xl border border-border bg-background p-5 shadow-2xl shadow-black/15"
+            className="relative w-full max-w-sm rounded-2xl border border-border bg-panel p-5 shadow-2xl shadow-black/25"
           >
             <div className="flex gap-3.5">
               <div
-                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
                   pending.danger === false
                     ? 'bg-primary-soft text-primary-soft-foreground'
                     : 'bg-danger-soft text-danger-soft-foreground'
@@ -75,7 +75,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
                 <AlertTriangle className="h-5 w-5" />
               </div>
               <div className="min-w-0 flex-1">
-                <h3 id="app-confirm-title" className="text-sm font-semibold text-foreground">
+                <h3 id="app-confirm-title" className="text-base font-extrabold tracking-tight text-foreground">
                   {pending.title}
                 </h3>
                 {pending.description && (

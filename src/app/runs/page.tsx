@@ -130,15 +130,16 @@ export default function RunsPage() {
   return (
     <div className="space-y-7">
       <PageHeader
+        eyebrow="Runs / Detection"
         title="检测"
-        description="选择站点与规则分组，使用真实浏览器执行检测。"
+        description="选择站点与规则分组，用真实浏览器跑完整流程。每次结果都会留下可回看的证据。"
         actions={
           <>
             <Button variant="ghost" size="sm" onClick={load} aria-label="刷新">
               <RefreshCw className="h-4 w-4" />
             </Button>
             <Button onClick={openStart} disabled={!canStart}>
-              <Play className="h-4 w-4" /> 开始检测
+              <Play className="h-4 w-4 fill-current" /> 开始检测
             </Button>
           </>
         }
@@ -154,15 +155,46 @@ export default function RunsPage() {
         </Card>
       )}
 
-      {running > 0 && (
-        <div className="flex items-center gap-2 text-sm text-foreground-muted">
-          <Spinner className="h-3.5 w-3.5" /> {running} 个检测正在运行
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="hero-card rounded-2xl px-5 py-4 text-white">
+          <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.16em] text-white/40">
+            <span>Live queue</span>
+            <span className="h-1.5 w-1.5 rounded-full bg-success" />
+          </div>
+          <div className="mt-3 flex items-end justify-between">
+            <span className="stage-number text-4xl">{running}</span>
+            <span className="mb-1 text-xs text-white/45">运行中</span>
+          </div>
         </div>
-      )}
+        <div className="panel rounded-2xl px-5 py-4">
+          <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-foreground-subtle">All runs</div>
+          <div className="mt-3 flex items-end justify-between">
+            <span className="stage-number text-4xl text-foreground">{total}</span>
+            <span className="mb-1 text-xs text-foreground-subtle">次检测</span>
+          </div>
+        </div>
+        <div className="panel rounded-2xl px-5 py-4">
+          <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-foreground-subtle">Sites</div>
+          <div className="mt-3 flex items-end justify-between">
+            <span className="stage-number text-4xl text-foreground">{sites.length}</span>
+            <Link href="/sites" className="mb-1 text-xs font-bold text-primary hover:underline">管理</Link>
+          </div>
+        </div>
+        <div className="panel rounded-2xl px-5 py-4">
+          <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-foreground-subtle">Rule sets</div>
+          <div className="mt-3 flex items-end justify-between">
+            <span className="stage-number text-4xl text-foreground">{ruleSets.length}</span>
+            <Link href="/rules" className="mb-1 text-xs font-bold text-primary hover:underline">配置</Link>
+          </div>
+        </div>
+      </section>
 
       <section className="space-y-3">
         <div className="flex items-end justify-between gap-3">
-          <h2 className="text-sm font-semibold">检测记录</h2>
+          <div>
+            <div className="eyebrow mb-2">History</div>
+            <h2 className="text-xl font-extrabold tracking-tight">检测记录</h2>
+          </div>
           <span className="text-xs text-foreground-subtle">共 {total} 次</span>
         </div>
 
@@ -178,14 +210,14 @@ export default function RunsPage() {
           <Card className="divide-y divide-border overflow-hidden">
             {tasks.map((task) => {
               return (
-                <div key={task.id} className="group grid gap-3 px-4 py-3.5 transition-colors hover:bg-black/[0.025] dark:hover:bg-white/[0.03] sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                <div key={task.id} className="group grid gap-3 px-5 py-4 transition-colors hover:bg-primary-soft/25 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
                   <Link href={`/runs/${task.id}`} className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="truncate font-medium">{task.site?.name ?? `站点 #${task.siteId}`}</span>
+                      <span className="truncate text-[15px] font-bold">{task.site?.name ?? `站点 #${task.siteId}`}</span>
                       <StatusBadge status={task.status} />
-                      <span className="text-xs text-foreground-subtle">{task.ruleSet?.name ?? `规则 #${task.ruleSetId}`}</span>
+                      <span className="rounded-full bg-black/[0.045] px-2 py-0.5 text-[10px] font-semibold text-foreground-muted dark:bg-white/[0.06]">{task.ruleSet?.name ?? `规则 #${task.ruleSetId}`}</span>
                     </div>
-                    <div className="mt-0.5 truncate text-xs text-foreground-subtle">{displayUrl(task.site?.url ?? '')}</div>
+                    <div className="mt-1 truncate text-xs text-foreground-subtle">{displayUrl(task.site?.url ?? '')}</div>
                     {task.status === 'running' && task.progress && (
                       <div className="max-w-md">
                         <TaskProgressBar progress={task.progress} compact />
@@ -193,24 +225,23 @@ export default function RunsPage() {
                     )}
                   </Link>
                   <div className="flex items-center justify-between gap-4 sm:justify-end">
-                    <div className="text-xs text-foreground-muted">
+                    <div className="flex items-center gap-2 text-xs">
                       {task.status === 'success' || task.status === 'failed' || task.status === 'stopped' ? (
                         <>
-                          <span className="text-success">{task.passCount}</span>
-                          <span className="mx-1 text-border-strong">/</span>
-                          <span className="text-danger">{task.failCount}</span>
+                          <span className="rounded-full bg-success-soft px-2 py-1 font-bold text-success">通过 {task.passCount}</span>
+                          <span className="rounded-full bg-danger-soft px-2 py-1 font-bold text-danger">失败 {task.failCount}</span>
                         </>
                       ) : (
-                        <span className="text-foreground-subtle">—</span>
+                        <span className="flex items-center gap-1.5 text-foreground-subtle"><Spinner className="h-3 w-3" /> 处理中</span>
                       )}
-                      <span className="ml-3 tabular-nums text-foreground-subtle">{fmtTime(task.startedAt)}</span>
                     </div>
+                    <span className="tabular-nums text-xs text-foreground-subtle">{fmtTime(task.startedAt)}</span>
                     {task.status !== 'running' && (
                       <button
                         type="button"
                         onClick={() => deleteTask(task)}
                         aria-label={`删除 ${task.site?.name ?? `任务 #${task.id}`}`}
-                        className="rounded p-1.5 text-foreground-subtle opacity-0 transition-opacity hover:bg-danger-soft hover:text-danger focus-visible:opacity-100 group-hover:opacity-100"
+                        className="rounded-full p-1.5 text-foreground-subtle opacity-0 transition-opacity hover:bg-danger-soft hover:text-danger focus-visible:opacity-100 group-hover:opacity-100"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>

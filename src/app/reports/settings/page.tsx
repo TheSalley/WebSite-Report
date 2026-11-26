@@ -54,8 +54,9 @@ export default function ReportSettingsPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-7">
       <PageHeader
+        eyebrow="Reports / Settings"
         title="报告设置"
-        description="配置报告抬头、LOGO 与页脚。"
+        description="配置报告品牌信息。设置会同步应用到网页报告与导出的 PDF。"
         actions={<Button onClick={save} disabled={saving}><Save className="h-4 w-4" /> {saving ? '保存中…' : '保存'}</Button>}
       />
 
@@ -63,6 +64,13 @@ export default function ReportSettingsPage() {
       {saved && <div className="text-sm font-medium text-success">设置已保存</div>}
 
       <Card className="divide-y divide-border">
+        <div className="flex items-center justify-between gap-4 px-5 py-4">
+          <div>
+            <h2 className="text-sm font-extrabold">基本信息</h2>
+            <p className="mt-1 text-xs text-foreground-subtle">显示在报告封面与页脚。</p>
+          </div>
+          <span className="rounded-full bg-primary-soft px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-primary">Brand</span>
+        </div>
         <div className="space-y-5 p-5">
           <label className="block space-y-1.5">
             <Label>公司名称</Label>
@@ -79,7 +87,10 @@ export default function ReportSettingsPage() {
         </div>
 
         <div className="p-5">
-          <Label>公司 LOGO</Label>
+          <div className="mb-3">
+            <h2 className="text-sm font-extrabold">公司 LOGO</h2>
+            <p className="mt-1 text-xs text-foreground-subtle">用于报告抬头，建议使用透明底图片。</p>
+          </div>
           <div className="mt-2 flex flex-wrap items-center gap-3">
             {settings.logoPath ? (
               <img src={settings.logoPath} alt="公司 LOGO" className="h-10 max-w-40 rounded-md border border-border bg-white object-contain px-2 py-1" />
@@ -111,6 +122,7 @@ export default function ReportSettingsPage() {
           />
         </div>
       </Card>
+      <p className="text-center text-[11px] text-foreground-subtle">报告字体优先使用 PingFang SC，缺失时回退到系统中文无衬线字体。</p>
     </div>
   )
 }

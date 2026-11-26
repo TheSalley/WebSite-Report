@@ -1,14 +1,25 @@
 import type { RuleHandler, RuleOutcome } from '../types'
-import { getSitemapUrls, collectSitemapGroups, countSitemapContent, WP_SITEMAP_PATH } from '../page-set'
+import {
+  getSitemapUrls,
+  collectSitemapGroups,
+  collectSitemapContentUrls,
+  WP_SITEMAP_PATH
+} from '../page-set'
 import { displayUrl, pagePathShort } from '../../display'
-import type { ElementorHiddenItem, SitemapContentCounts } from '../../types'
+import type { ElementorHiddenItem, SitemapContentCounts, SitemapContentUrls } from '../../types'
+import type { ElementorFormInfo, PageSnapshot } from '../types'
 
 function describeContentCounts(counts: SitemapContentCounts): string {
   return `页面 ${counts.pages}、新闻 ${counts.posts}、产品 ${counts.products}`
 }
 
 /** sitemap 检查统一输出：只统计页面/新闻/产品，taxonomy、用户等其他 sitemap 不计入 */
-function sitemapCountResult(counts: SitemapContentCounts, locTotal: number, sitemaps: string[]): RuleOutcome {
+function sitemapCountResult(
+  counts: SitemapContentCounts,
+  locTotal: number,
+  sitemaps: string[],
+  urls?: SitemapContentUrls
+): RuleOutcome {
   if (locTotal === 0) {
     return {
       status: 'fail',
@@ -30,8 +41,54 @@ function sitemapCountResult(counts: SitemapContentCounts, locTotal: number, site
     status: 'pass',
     actual: describeContentCounts(counts),
     expected: 'Sitemap 可访问且包含页面/新闻/产品内容',
-    description: `已发现 Sitemap：${sitemaps.map(displayUrl).join('、')}；${describeContentCounts(counts)}`
+    description: `已发现 Sitemap：${sitemaps.map(displayUrl).join('、')}；${describeContentCounts(counts)}`,
+    data: { sitemaps, counts, ...(urls ? { urls } : {}) }
   }
+}
+
+const listIds = (ids: string[]) => (ids.length === 0 ? '' : ids.slice(0, 6).join('、'))
+
+type AnalyticsSnapshot = PageSnapshot['analytics']
+
+/** GA 检测：加载 gtag.js 或观察到 GA 请求才算安装；只有 GTM 容器不算 */
+export function evaluateGa(a: AnalyticsSnapshot) {
+  return { loaded: a.hasGtagScript || a.hasGaRequest }
+}
+
+/** GTM 检测：加载 gtm.js 或观察到 GTM 请求才算安装 */
+export function evaluateGtm(a: AnalyticsSnapshot) {
+  return { loaded: a.hasGtmScript || a.hasGtmRequest }
+}
+
+/** 跨页面汇总表单：同一表单在多个页面复用（侧边询盘等）时只计一次 */
+export interface CaptchaFormEntry {
+  label: string
+  hasCaptcha: boolean
+  pages: string[]
+}
+
+export function collectCaptchaForms(
+  pages: { url: string; forms: ElementorFormInfo[] }[]
+): CaptchaFormEntry[] {
+  const forms = new Map<string, CaptchaFormEntry>()
+  for (const page of pages) {
+    page.forms.forEach((f, i) => {
+      // 优先使用 Elementor 小部件身份；无身份时退回字段结构，最后一个名额才算独立表单
+      const key = f.signature || f.id || f.name || `${page.url}#${i}`
+      const existing = forms.get(key)
+      if (existing) {
+        existing.hasCaptcha = existing.hasCaptcha || f.hasCaptcha
+        if (!existing.pages.includes(page.url)) existing.pages.push(page.url)
+        return
+      }
+      forms.set(key, {
+        label: f.name || f.id || `第 ${i + 1} 个表单`,
+        hasCaptcha: f.hasCaptcha,
+        pages: [page.url]
+      })
+    })
+  }
+  return Array.from(forms.values())
 }
 
 /** 单条 Elementor 隐藏板块的展示文本（规则描述与报告明细表共用） */
@@ -102,8 +159,8 @@ export const deliveryRules: Record<string, RuleHandler> = {
 
   /**
    * 交付检查（站点级聚合）：Elementor 表单人机验证码
-   * 判定：页面存在 Elementor 表单时，表单内应包含 class 为
-   * elementor-field-type-anti_spam_captcha 的字段（Elementor 内置防刷验证码）。
+   * 判定：表单内应包含 class 为 elementor-field-type-anti_spam_captcha 的字段。
+   * 侧边询盘等小部件会在多个页面复用，因此按表单身份去重，而不是统计每个页面的表单。
    */
   'delivery.elementor.captcha': async ({ pageSnapshots }) => {
     const pages = pageSnapshots ?? []
@@ -116,72 +173,49 @@ export const deliveryRules: Record<string, RuleHandler> = {
       }
     }
 
-    const rows = pages
-      .map((p) => {
-        const forms = p.snapshot.elementorForms ?? []
-        const captchaForms = forms.filter((f) => f.hasCaptcha).length
-        const captchaFields = p.snapshot.elementorCaptchaCount ?? 0
-        const missing = forms
-          .map((f, i) => ({ f, i }))
-          .filter(({ f }) => !f.hasCaptcha)
-          .map(({ f, i }) => f.name || f.id || `第 ${i + 1} 个表单`)
-        return {
-          url: pagePathShort(p.url),
-          formCount: forms.length,
-          captchaForms,
-          captchaFields,
-          missing
-        }
-      })
-      .filter((r) => r.formCount > 0)
-
+    const all = collectCaptchaForms(
+      pages.map((p) => ({ url: pagePathShort(p.url), forms: p.snapshot.elementorForms ?? [] }))
+    )
+    const missing = all.filter((f) => !f.hasCaptcha)
     const data = {
-      pages: rows.map((r) => ({
-        url: r.url,
-        forms: r.formCount,
-        captchaForms: r.captchaForms,
-        captchaFields: r.captchaFields,
-        missing: r.missing.slice(0, 8)
+      pages: all.map((f) => ({
+        url: f.pages[0],
+        pages: f.pages,
+        form: f.label,
+        forms: 1,
+        captchaForms: f.hasCaptcha ? 1 : 0,
+        captchaFields: f.hasCaptcha ? 1 : 0,
+        missing: f.hasCaptcha ? [] : [f.label]
       }))
     }
 
-    if (rows.length === 0) {
+    if (all.length === 0) {
       return {
         status: 'pass',
         actual: '未发现 Elementor 表单',
-        expected: '含 Elementor 表单的页面应开启人机验证码',
+        expected: 'Elementor 表单应开启人机验证码',
         description: `全部 ${pages.length} 个页面均未发现 Elementor 表单，无需人机验证码`,
         data
       }
     }
 
-    const totalForms = rows.reduce((n, r) => n + r.formCount, 0)
-    const totalCaptchaForms = rows.reduce((n, r) => n + r.captchaForms, 0)
-    const missingPages = rows.filter((r) => r.missing.length > 0)
-    const missingForms = rows.reduce((n, r) => n + r.missing.length, 0)
-    if (missingForms === 0) {
-      const totalFields = rows.reduce((n, r) => n + r.captchaFields, 0)
-      const fieldText = totalFields > 0
-        ? `已检测到 ${totalFields} 个 class 为 elementor-field-type-anti_spam_captcha 的元素`
-        : '表单已开启人机验证'
+    if (missing.length === 0) {
       return {
         status: 'pass',
-        actual: `${rows.length} 个页面 ${totalForms} 个表单已开启人机验证`,
+        actual: `${all.length} 个表单已开启人机验证`,
         expected: 'Elementor 表单包含 elementor-field-type-anti_spam_captcha 字段',
-        description: `${rows.length} 个页面共 ${totalForms} 个 Elementor 表单均已开启人机验证码；${fieldText}`,
+        description: `共识别 ${all.length} 个 Elementor 表单（多页复用的同一表单按一个计算），均已开启人机验证码`,
         data
       }
     }
 
-    const detail = missingPages
-      .map((r) => `${r.url}（${r.missing.slice(0, 3).join('、')}${r.missing.length > 3 ? ` 等 ${r.missing.length} 个` : ''}）`)
-      .slice(0, 6)
-      .join('；')
+    const describe = (f: CaptchaFormEntry) =>
+      `${f.label}（出现在 ${f.pages.slice(0, 3).join('、')}${f.pages.length > 3 ? ` 等 ${f.pages.length} 页` : ''}）`
     return {
       status: 'fail',
-      actual: `${totalForms} 个表单中 ${totalForms - totalCaptchaForms} 个未开启人机验证`,
+      actual: `${all.length} 个表单中 ${missing.length} 个未开启人机验证`,
       expected: 'Elementor 表单包含 elementor-field-type-anti_spam_captcha 字段',
-      description: `发现未开启人机验证码的 Elementor 表单：${detail}${missingPages.length > 6 ? ' 等' : ''}；请在表单字段中添加「人机验证（Anti-Spam Captcha）」`,
+      description: `发现未开启人机验证码的 Elementor 表单：${missing.slice(0, 6).map(describe).join('；')}${missing.length > 6 ? ' 等' : ''}；请在表单字段中添加「人机验证（Anti-Spam Captcha）」`,
       data
     }
   },
@@ -190,6 +224,15 @@ export const deliveryRules: Record<string, RuleHandler> = {
   'delivery.sitemap': async ({ snapshot, pageSet }) => {
     // 优先复用页面枚举阶段已采集的数据（整站检查不重复抓取，避免被源站限流）
     if (pageSet && pageSet.sitemaps) {
+      if (pageSet.contentUrls) {
+        const urls = pageSet.contentUrls
+        return sitemapCountResult(
+          { pages: urls.pages.length, posts: urls.posts.length, products: urls.products.length },
+          pageSet.locTotal,
+          pageSet.sitemaps,
+          urls
+        )
+      }
       if (pageSet.contentCounts) {
         return sitemapCountResult(pageSet.contentCounts, pageSet.locTotal, pageSet.sitemaps)
       }
@@ -231,7 +274,13 @@ export const deliveryRules: Record<string, RuleHandler> = {
       }
       const groups = await collectSitemapGroups(sitemaps)
       const locTotal = groups.reduce((n, g) => n + g.locs.length, 0)
-      return sitemapCountResult(countSitemapContent(groups), locTotal, sitemaps)
+      const urls = collectSitemapContentUrls(groups)
+      return sitemapCountResult(
+        { pages: urls.pages.length, posts: urls.posts.length, products: urls.products.length },
+        locTotal,
+        sitemaps,
+        urls
+      )
     } catch (e) {
       return {
         status: 'fail',
@@ -239,6 +288,82 @@ export const deliveryRules: Record<string, RuleHandler> = {
         expected: 'sitemap 可访问',
         description: `sitemap 检查异常：${(e as Error).message.slice(0, 80)}`
       }
+    }
+  },
+
+  /**
+   * 交付检查：Google Analytics（GA4 / gtag.js）
+   * 仅作信息记录：是否检测到与是否安装都不是异常，状态恒为通过。
+   * 检测依据为 gtag.js / GA 脚本加载，或发往 Google Analytics 的统计请求。
+   */
+  'delivery.analytics.ga': async ({ snapshot }) => {
+    const a = snapshot.analytics
+    if (!a) {
+      return {
+        status: 'pass',
+        actual: '未采集到分析脚本数据',
+        expected: '记录页面是否加载 Google Analytics（不作为交付条件）',
+        description: '当前任务没有 GA 采集数据，无法判断是否安装；GA 是否安装不作为异常判定'
+      }
+    }
+    const ids = listIds(a.gaIds)
+    const { loaded } = evaluateGa(a)
+    if (!loaded) {
+      return {
+        status: 'pass',
+        actual: a.gaIds.length > 0 ? `仅发现 GA 标识，未加载脚本${ids ? `：${ids}` : ''}` : '未检测到 GA',
+        expected: '记录页面是否加载 Google Analytics（不作为交付条件）',
+        description:
+          a.gaIds.length > 0
+            ? `页面存在 GA 测量 ID${ids ? `（${ids}）` : ''}，但未观察到 gtag.js 或统计请求；未安装 GA 不作为异常`
+            : '未检测到 Google Analytics 脚本或统计请求；未安装 GA 不作为异常',
+        data: { gaIds: a.gaIds, hasGtagScript: a.hasGtagScript, hasGaRequest: a.hasGaRequest, loaded: false }
+      }
+    }
+    return {
+      status: 'pass',
+      actual: ids ? `已加载 GA：${ids}` : '已加载 GA',
+      expected: '记录页面是否加载 Google Analytics（不作为交付条件）',
+      description: `已检测到 Google Analytics 脚本${a.hasGaRequest ? '并观察到统计请求' : ''}${ids ? `；测量 ID：${ids}` : ''}`,
+      data: { gaIds: a.gaIds, hasGtagScript: a.hasGtagScript, hasGaRequest: a.hasGaRequest, loaded: true }
+    }
+  },
+
+  /**
+   * 交付检查：Google Tag Manager（GTM）
+   * 仅作信息记录：是否检测到与是否安装都不是异常，状态恒为通过。
+   * 检测依据为 gtm.js 加载，或发往 GTM 的容器请求。
+   */
+  'delivery.analytics.gtm': async ({ snapshot }) => {
+    const a = snapshot.analytics
+    if (!a) {
+      return {
+        status: 'pass',
+        actual: '未采集到标签管理器数据',
+        expected: '记录页面是否加载 Google Tag Manager（不作为交付条件）',
+        description: '当前任务没有 GTM 采集数据，无法判断是否安装；GTM 是否安装不作为异常判定'
+      }
+    }
+    const ids = listIds(a.gtmIds)
+    const { loaded } = evaluateGtm(a)
+    if (!loaded) {
+      return {
+        status: 'pass',
+        actual: a.gtmIds.length > 0 ? `仅发现 GTM 容器 ID，未加载脚本${ids ? `：${ids}` : ''}` : '未检测到 GTM',
+        expected: '记录页面是否加载 Google Tag Manager（不作为交付条件）',
+        description:
+          a.gtmIds.length > 0
+            ? `页面存在 GTM 容器 ID${ids ? `（${ids}）` : ''}，但未观察到 gtm.js 请求；未安装 GTM 不作为异常`
+            : '未检测到 Google Tag Manager 容器；未安装 GTM 不作为异常',
+        data: { gtmIds: a.gtmIds, hasGtmScript: a.hasGtmScript, hasGtmRequest: a.hasGtmRequest, loaded: false }
+      }
+    }
+    return {
+      status: 'pass',
+      actual: ids ? `已加载 GTM：${ids}` : '已加载 GTM',
+      expected: '记录页面是否加载 Google Tag Manager（不作为交付条件）',
+      description: `已检测到 Google Tag Manager 容器脚本${ids ? `；容器 ID：${ids}` : ''}`,
+      data: { gtmIds: a.gtmIds, hasGtmScript: a.hasGtmScript, hasGtmRequest: a.hasGtmRequest, loaded: true }
     }
   }
 }

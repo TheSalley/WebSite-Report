@@ -7,60 +7,36 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  /* ── Core 原始色板（不随主题变化） ── */
-  --core-blue-50: #eef6ff;
-  --core-blue-100: #d9eaff;
-  --core-blue-200: #bcd9ff;
-  --core-blue-300: #8ec1ff;
-  --core-blue-400: #5a9dfc;
-  --core-blue-500: #2f7bf6;
-  --core-blue-600: #1c5fe0;
-  --core-blue-700: #184bb4;
-  --core-blue-800: #1a3f8f;
-  --core-blue-900: #1b3776;
-  --core-blue-950: #14244a;
-
+  /* ── 红果式内容平台视觉：暖白纸面 + 近黑墨色 + 番茄红 ── */
   --core-emerald-50: #ecfdf5;
-  --core-emerald-500: #10b981;
-  --core-emerald-600: #059669;
-  --core-emerald-700: #047857;
+  --core-emerald-500: #16a36a;
+  --core-emerald-600: #12865a;
+  --core-emerald-700: #0d6b49;
 
-  --core-amber-50: #fffbeb;
-  --core-amber-500: #f59e0b;
-  --core-amber-600: #d97706;
-  --core-amber-700: #b45309;
+  --core-amber-50: #fff8e8;
+  --core-amber-500: #f0a51a;
+  --core-amber-600: #d88a08;
+  --core-amber-700: #a66506;
 
-  --core-red-50: #fef2f2;
-  --core-red-500: #ef4444;
-  --core-red-600: #dc2626;
-  --core-red-700: #b91c1c;
+  --core-red-50: #fff0f1;
+  --core-red-500: #f04455;
+  --core-red-600: #d91d35;
+  --core-red-700: #b31328;
 
-  --core-zinc-50: #fafafa;
-  --core-zinc-100: #f4f4f5;
-  --core-zinc-200: #e4e4e7;
-  --core-zinc-300: #d4d4d8;
-  --core-zinc-400: #a1a1aa;
-  --core-zinc-500: #71717a;
-  --core-zinc-600: #52525b;
-  --core-zinc-700: #3f3f46;
-  --core-zinc-800: #27272a;
-  --core-zinc-900: #18181b;
+  --background: #f5f1eb;
+  --background-elevated: rgba(255, 253, 249, 0.86);
+  --panel: #fffdf9;
+  --foreground: #191512;
+  --foreground-muted: #6b6159;
+  --foreground-subtle: #9b9087;
+  --border: #e9e0d7;
+  --border-strong: #d7c9bd;
 
-  /* ── Semantic 语义令牌（玻璃/柔和拟态：半透明面板 + 柔和边框） ── */
-  --background: #f6f7f9;
-  --background-elevated: rgba(255, 255, 255, 0.82);
-  --panel: rgba(255, 255, 255, 0.88);
-  --foreground: #18181b;
-  --foreground-muted: #52525b;
-  --foreground-subtle: #8b93a7;
-  --border: rgba(148, 163, 184, 0.32);
-  --border-strong: rgba(100, 116, 139, 0.45);
-
-  --primary: var(--core-blue-600);
-  --primary-hover: var(--core-blue-500);
+  --primary: #ee243f;
+  --primary-hover: #d71531;
   --primary-foreground: #ffffff;
-  --primary-soft: var(--core-blue-50);
-  --primary-soft-foreground: var(--core-blue-800);
+  --primary-soft: #fff0f1;
+  --primary-soft-foreground: #b31228;
 
   --success: var(--core-emerald-600);
   --success-soft: var(--core-emerald-50);
@@ -74,48 +50,47 @@
   --danger-soft: var(--core-red-50);
   --danger-soft-foreground: var(--core-red-700);
 
-  /* Soft UI 柔和投影（双层次 + 内高光） */
-  --shadow-sm-value: 0 1px 2px 0 rgb(16 24 40 / 0.04), 0 2px 8px -2px rgb(16 24 40 / 0.06);
-  --shadow-md-value: 0 4px 10px -2px rgb(16 24 40 / 0.07), 0 8px 24px -8px rgb(16 24 40 / 0.1);
-  --shadow-lg-value: 0 10px 30px -8px rgb(16 24 40 / 0.14), 0 6px 14px -6px rgb(16 24 40 / 0.1);
+  --shadow-sm-value: 0 1px 1px rgb(57 36 19 / 0.03), 0 5px 18px -8px rgb(57 36 19 / 0.12);
+  --shadow-md-value: 0 2px 4px rgb(57 36 19 / 0.04), 0 16px 34px -18px rgb(57 36 19 / 0.22);
+  --shadow-lg-value: 0 22px 56px -24px rgb(45 25 12 / 0.3), 0 8px 20px -12px rgb(45 25 12 / 0.18);
 
-  --radius-sm: 0.5rem;
-  --radius-md: 0.75rem;
-  --radius-lg: 1rem;
-  --radius-xl: 1.25rem;
+  --radius-sm: 0.75rem;
+  --radius-md: 1rem;
+  --radius-lg: 1.5rem;
+  --radius-xl: 2rem;
 }
 
 .dark {
-  --background: #0b0f19;
-  --background-elevated: rgba(255, 255, 255, 0.05);
-  --panel: rgba(20, 25, 38, 0.9);
-  --foreground: #f4f4f5;
-  --foreground-muted: #a1a1aa;
-  --foreground-subtle: #6b7384;
-  --border: rgba(255, 255, 255, 0.12);
-  --border-strong: rgba(255, 255, 255, 0.22);
+  --background: #12100f;
+  --background-elevated: rgba(32, 28, 25, 0.88);
+  --panel: #1d1917;
+  --foreground: #f7f1ea;
+  --foreground-muted: #c1b5ab;
+  --foreground-subtle: #8d8178;
+  --border: rgba(255, 246, 236, 0.1);
+  --border-strong: rgba(255, 246, 236, 0.2);
 
-  --primary: var(--core-blue-400);
-  --primary-hover: var(--core-blue-300);
-  --primary-foreground: #0b1220;
-  --primary-soft: #16233f;
-  --primary-soft-foreground: var(--core-blue-200);
+  --primary: #ff4a5e;
+  --primary-hover: #ff6677;
+  --primary-foreground: #1a080b;
+  --primary-soft: #3a151b;
+  --primary-soft-foreground: #ffb4bd;
 
   --success: var(--core-emerald-500);
-  --success-soft: #0c2a22;
+  --success-soft: #102b22;
   --success-soft-foreground: #6ee7b7;
 
   --warning: var(--core-amber-500);
-  --warning-soft: #2b2110;
+  --warning-soft: #30240f;
   --warning-soft-foreground: #fcd34d;
 
   --danger: var(--core-red-500);
-  --danger-soft: #2d1418;
+  --danger-soft: #341417;
   --danger-soft-foreground: #fca5a5;
 
-  --shadow-sm-value: 0 1px 3px 0 rgb(0 0 0 / 0.35);
-  --shadow-md-value: 0 4px 12px -2px rgb(0 0 0 / 0.45), 0 2px 6px -2px rgb(0 0 0 / 0.4);
-  --shadow-lg-value: 0 12px 32px -8px rgb(0 0 0 / 0.55), 0 6px 16px -6px rgb(0 0 0 / 0.45);
+  --shadow-sm-value: 0 1px 1px rgb(0 0 0 / 0.2), 0 6px 20px -10px rgb(0 0 0 / 0.6);
+  --shadow-md-value: 0 2px 4px rgb(0 0 0 / 0.24), 0 18px 40px -22px rgb(0 0 0 / 0.7);
+  --shadow-lg-value: 0 26px 65px -28px rgb(0 0 0 / 0.9), 0 10px 24px -14px rgb(0 0 0 / 0.65);
 }
 
 @theme inline {
@@ -155,30 +130,44 @@
   --radius-lg: var(--radius-lg);
   --radius-xl: var(--radius-xl);
 
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: "PingFang SC", "PingFang HK", "PingFang TC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --font-mono: "SFMono-Regular", "Cascadia Code", "Roboto Mono", Consolas, monospace;
 }
 
-/* ── 安静的中性底色：把视觉重量留给内容与主操作 ── */
+html {
+  font-family: var(--font-sans);
+  text-rendering: optimizeLegibility;
+}
+
+/* ── 暖白纸面：用轻微红色光晕制造内容平台般的氛围 ── */
 body {
   color: var(--foreground);
-  font-family: var(--font-geist-sans), "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
-  background: var(--background);
+  -moz-osx-font-smoothing: grayscale;
+  background:
+    radial-gradient(circle at 92% -6%, color-mix(in srgb, var(--primary) 11%, transparent), transparent 30rem),
+    radial-gradient(circle at 8% 102%, color-mix(in srgb, var(--warning) 7%, transparent), transparent 26rem),
+    var(--background);
+  background-attachment: fixed;
 }
 
 .dark body {
-  background: var(--background);
+  background:
+    radial-gradient(circle at 94% -4%, color-mix(in srgb, var(--primary) 18%, transparent), transparent 32rem),
+    radial-gradient(circle at 6% 104%, rgba(255, 183, 94, 0.05), transparent 28rem),
+    var(--background);
+  background-attachment: fixed;
 }
 
-/* 常规面板：清晰边界与极轻阴影，不靠模糊和光效制造层级 */
+/* 内容卡片：大圆角、细暖边和低饱和投影 */
 .panel {
   background: var(--panel);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-sm-value);
 }
 
-/* 兼容既有报告页面：保留轻量玻璃质感，但去掉装饰性动效 */
+/* 兼容既有报告页面：保留轻量玻璃质感 */
 .glass {
   background: var(--background-elevated);
   border: 1px solid var(--border);
@@ -190,11 +179,89 @@ body {
 .dark .glass { box-shadow: var(--shadow-sm-value); }
 
 .glass-hover {
-  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
 }
 .glass-hover:hover {
   border-color: var(--border-strong);
   box-shadow: var(--shadow-md-value);
+}
+
+.display-title {
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1.05;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--primary);
+}
+
+.eyebrow::before {
+  content: "";
+  width: 0.35rem;
+  height: 0.35rem;
+  border-radius: 999px;
+  background: currentColor;
+  box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.hero-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 82% 18%, rgba(255, 74, 94, 0.9), transparent 18rem),
+    radial-gradient(circle at 72% 88%, rgba(255, 141, 67, 0.34), transparent 20rem),
+    linear-gradient(135deg, #1b1614 0%, #100d0c 56%, #2a1014 100%);
+}
+
+.hero-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.35;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 3.5rem 3.5rem;
+  mask-image: linear-gradient(90deg, transparent 12%, black 70%);
+}
+
+.hero-card::after {
+  content: "";
+  position: absolute;
+  right: -5rem;
+  bottom: -7rem;
+  z-index: -1;
+  width: 24rem;
+  height: 24rem;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.01));
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  filter: blur(1px);
+}
+
+.stage-number {
+  font-variant-numeric: tabular-nums;
+  font-weight: 850;
+  letter-spacing: -0.07em;
+}
+
+.film-mark {
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.85) 0 3px,
+    transparent 3px 9px
+  );
 }
 
 /* 焦点可见环：满足 WCAG 2.4.7 键盘可达性 */

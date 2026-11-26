@@ -19,15 +19,19 @@ export type TaskProgress = {
 
 export type TaskRow = Task & { progress: TaskProgress | null }
 
+export type ResultFilter = CheckStatus | 'all' | 'hidden'
+
 /**
  * 状态 Tab 计数：
  * - all：检测 + 合同文案（不含功能产物）
+ * - hidden：已隐藏的检测与合同文案
  * - verify：仅合同文案的待验收
  * - pass / warn / fail / skip：仅机器检测
  * - 已隐藏的结果在任何 Tab 中都不计数
  */
-export function statusCounts(results: CheckResult[], key: CheckStatus | 'all'): number {
+export function statusCounts(results: CheckResult[], key: ResultFilter): number {
   const visible = results.filter((r) => !r.hidden)
+  if (key === 'hidden') return results.filter((r) => r.hidden && !isArtifactResult(r)).length
   if (key === 'all') return visible.filter((r) => !isArtifactResult(r)).length
   if (key === 'verify') {
     return visible.filter((r) => isDeliverableResult(r) && r.status === 'verify').length
@@ -50,13 +54,14 @@ export function groupResultsByPage(results: CheckResult[]): Map<string, CheckRes
   return groups
 }
 
-/** 结果筛选 Tab（全部/通过/失败/跳过/待验收） */
-export const STATUS_FILTERS: ReadonlyArray<{ key: CheckStatus | 'all'; label: string }> = [
+/** 结果筛选 Tab（全部/通过/失败/跳过/待验收/隐藏） */
+export const STATUS_FILTERS: ReadonlyArray<{ key: ResultFilter; label: string }> = [
   { key: 'all', label: '全部' },
   { key: 'pass', label: '通过' },
   { key: 'fail', label: '失败' },
   { key: 'skip', label: '跳过' },
-  { key: 'verify', label: '待验收' }
+  { key: 'verify', label: '待验收' },
+  { key: 'hidden', label: '隐藏' }
 ]
 
 /** PageSpeed 截图地址（含版本号，上传替换后可强制刷新） */

@@ -4,14 +4,20 @@ import { captureSnapshot } from './snapshot'
 import { getRuleHandler } from './rules'
 import { countResults, type ResultCounts } from './scoring'
 import type { PageSnapshot, RuleContext, RuleOutcome } from './types'
-import type { CheckStatus, SiteDataByRuleKey, SitemapContentCounts } from '../types'
+import type { CheckStatus, SiteDataByRuleKey, SitemapContentCounts, SitemapContentUrls } from '../types'
 import { logInfo, logWarn, logError } from '../logger'
 
 export interface RunTaskOptions {
   /** 页面集合（有序，pages[0] 为站点主页） */
   pages: string[]
   /** 页面枚举阶段已采集的站点级数据（供站点级规则使用，避免重复抓取 sitemap） */
-  sitePageSet?: { sitemaps: string[]; locTotal: number; candidateCount: number; contentCounts?: SitemapContentCounts }
+  sitePageSet?: {
+    sitemaps: string[]
+    locTotal: number
+    candidateCount: number
+    contentCounts?: SitemapContentCounts
+    contentUrls?: SitemapContentUrls
+  }
   /** 额外逐页采集快照的 URL（只采集、不执行页面级规则；供 H1/隐藏板块等站点级规则使用） */
   snapshotPages?: string[]
   rules: { id: number; ruleKey: string; name: string; groupName: string; enabled: boolean; description?: string; deliverable?: string; scope?: 'page' | 'site'; kind?: 'check' | 'deliverable' | 'artifact'; params: Record<string, unknown> }[]

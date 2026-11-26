@@ -138,6 +138,37 @@ interface SiteMetaDisplay {
   faviconDataUrl: string | null
 }
 
+/** Sitemap 说明单元格：在说明文字后列出页面/新闻/产品的具体地址 */
+function sitemapDetailHtml(
+  description: string,
+  siteData: import('../types').SiteDataByRuleKey['delivery.sitemap'],
+  pageSet: import('../types').TaskPageSet | null
+): string {
+  const urls =
+    siteData?.urls ??
+    pageSet?.contentUrls ?? {
+      pages: [],
+      posts: [],
+      products: []
+    }
+  const base = description ? safeReportText(description) : ''
+  const groups = [
+    { label: '页面', list: urls.pages },
+    { label: '新闻', list: urls.posts },
+    { label: '产品', list: urls.products }
+  ].filter((group) => group.list.length > 0)
+  if (groups.length === 0) return base
+  const detail = groups
+    .map(
+      (group) =>
+        `<div class="sitemap-group"><div class="sitemap-label">${group.label}（${group.list.length}）</div><ul class="sitemap-list">${group.list
+          .map((url) => `<li>${escapeHtml(displayUrl(url))}</li>`)
+          .join('')}</ul></div>`
+    )
+    .join('')
+  return `${base}${detail}`
+}
+
 /** 站点 Title / Favicon 说明单元格：展示具体标题、favicon 图标与完整地址 */
 function siteMetaCellHtml(meta: SiteMetaDisplay): string {
   const empty = '<span class="meta-empty">未配置</span>'
@@ -377,7 +408,10 @@ export async function buildReportHtml(data: ReportData): Promise<string> {
 
   // 检测明细包含机器检测与合同文案；功能产物不进入明细表
   const reportResults = results.filter((r) => !r.hidden && resultKind(r) !== 'artifact')
-  const isDeliveryReport = reportResults.some((r) => r.ruleKey.startsWith('delivery.') || SITE_SUMMARY_RULE_KEYS.has(r.ruleKey))
+  // 报告类型按全部结果判断，避免隐藏掉最后一类项目后报告模板突然切换
+  const isDeliveryReport =
+    data.ruleSet?.name?.includes('交付检查') ||
+    results.some((r) => r.ruleKey.startsWith('delivery.') || SITE_SUMMARY_RULE_KEYS.has(r.ruleKey))
 
   type DetailRow = {
     ruleKey: string
@@ -411,18 +445,56 @@ export async function buildReportHtml(data: ReportData): Promise<string> {
     )
   } else {
     const groups = new Map<string, DetailRow[]>()
+    const hiddenRuleKeys = new Set(results.filter((r) => r.hidden).map((r) => r.ruleKey))
+    // 合同报告以真实检测结果为准，再按模板顺序补齐缺失条目：
+    // 否则被隐藏的结果会被固定模板重新生成，表现为「隐藏不生效」。
+    const existing = new Map(reportResults.map((r) => [r.ruleKey, r]))
+    const ordered: DetailRow[] = []
     for (const item of CONTRACT_REPORT_ITEMS) {
-      const arr = groups.get(item.groupName) ?? []
-      arr.push({
-        ruleKey: item.ruleKey,
-        ruleName: item.name,
-        description: item.description,
-        deliverable: item.deliverable,
-        status: '',
-        actual: '',
-        note: null
+      const r = existing.get(item.ruleKey)
+      // 已隐藏且没有可见结果的模板条目直接跳过，不生成空占位行
+      if (!r && hiddenRuleKeys.has(item.ruleKey)) continue
+      ordered.push(
+        r
+          ? {
+              ruleKey: r.ruleKey,
+              ruleName: r.ruleName,
+              description: r.description ?? '',
+              deliverable: r.deliverable ?? '',
+              status: r.status,
+              actual: r.actualValue ?? '',
+              note: r.note ?? null
+            }
+          : {
+              ruleKey: item.ruleKey,
+              ruleName: item.name,
+              description: item.description,
+              deliverable: item.deliverable,
+              status: '',
+              actual: '',
+              note: null
+            }
+      )
+    }
+    for (const r of reportResults) {
+      if (CONTRACT_REPORT_ITEMS.some((item) => item.ruleKey === r.ruleKey)) continue
+      ordered.push({
+        ruleKey: r.ruleKey,
+        ruleName: r.ruleName,
+        description: r.description ?? '',
+        deliverable: r.deliverable ?? '',
+        status: r.status,
+        actual: r.actualValue ?? '',
+        note: r.note ?? null
       })
-      groups.set(item.groupName, arr)
+    }
+    for (const row of ordered) {
+      const groupName = CONTRACT_REPORT_ITEMS.find((item) => item.ruleKey === row.ruleKey)?.groupName
+        ?? reportResults.find((item) => item.ruleKey === row.ruleKey)?.groupName
+        ?? ''
+      const arr = groups.get(groupName) ?? []
+      arr.push(row)
+      groups.set(groupName, arr)
     }
     orderedGroups = Array.from(groups.entries())
   }
@@ -439,7 +511,9 @@ export async function buildReportHtml(data: ReportData): Promise<string> {
               : '<td class="group-cell group-cell-continued" aria-hidden="true"></td>'
           const noteHtml = r.note ? `<div class="note">备注：${safeReportText(r.note)}</div>` : ''
           const descHtml =
-            isDeliveryReport && r.ruleKey === 'seo.site.title-favicon'
+            isDeliveryReport && r.ruleKey === 'delivery.sitemap'
+              ? sitemapDetailHtml(r.description, data.siteData?.['delivery.sitemap'], data.pageSet)
+              : isDeliveryReport && r.ruleKey === 'seo.site.title-favicon'
               ? siteMetaCellHtml({
                   title: siteTitleValue,
                   faviconUrl: siteFaviconUrl,
@@ -499,11 +573,13 @@ export async function buildReportHtml(data: ReportData): Promise<string> {
       : data.siteData?.['delivery.elementor.captcha']?.pages ?? []
     for (const page of captchaPages) {
       if (page.missing.length === 0) continue
+      // 新数据按表单记录：同一表单可能在多个页面复用，页面列显示其出现位置
+      const where = page.pages?.length ? page.pages.slice(0, 3).join('、') + (page.pages.length > 3 ? ` 等 ${page.pages.length} 页` : '') : page.url
       issueRows.push({
         type: 'Elementor 人机验证码',
-        page: page.url,
-        problem: `${page.missing.length} / ${page.forms} 个表单未开启人机验证码`,
-        detail: page.missing.slice(0, 5).join('、') + (page.missing.length > 5 ? ` 等 ${page.missing.length} 个` : '')
+        page: where,
+        problem: page.form ? `「${page.form}」未开启人机验证码` : `${page.missing.length} / ${page.forms} 个表单未开启人机验证码`,
+        detail: page.form ? '' : page.missing.slice(0, 5).join('、') + (page.missing.length > 5 ? ` 等 ${page.missing.length} 个` : '')
       })
     }
     for (const r of reportResults) {
@@ -586,7 +662,7 @@ export async function buildReportHtml(data: ReportData): Promise<string> {
   .report-root, .report-root * { box-sizing: border-box; margin: 0; padding: 0; }
   /* 强制保留背景色与边框（部分 PDF/打印环境默认会剥离背景） */
   .report-root, .report-root * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .report-root { font-family: "Microsoft YaHei", "PingFang SC", "SimSun", "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; color: #1f2430; background: #f6f8fb; padding: 32px 40px; line-height: 1.65; }
+  .report-root { font-family: "PingFang SC", "PingFang HK", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; color: #1f2430; background: #f6f8fb; padding: 32px 40px; line-height: 1.65; }
   @media print {
     .report-root { padding: 0; }
     @page { size: A4; }
@@ -695,6 +771,11 @@ export async function buildReportHtml(data: ReportData): Promise<string> {
   /* 内容说明：分行展示，长链接整体换行 */
   .main-table td.desc-cell { line-height: 1.7; }
   .main-table td.desc-cell br + * { margin-top: 2px; }
+  /* Sitemap 明细：按页面/新闻/产品分组列出具体地址 */
+  .sitemap-group { margin-top: 6px; }
+  .sitemap-label { font-weight: 600; color: #475569; }
+  .sitemap-list { margin: 2px 0 0 1.1em; padding: 0; }
+  .sitemap-list li { list-style: disc; font-size: 12px; color: #334155; word-break: break-all; }
   .deliver-cell .deliver-text { display: inline-block; text-align: left; font-size: 12px; line-height: 1.6; color: #334155; word-break: break-word; }
   .deliver-cell .cell-deliver { text-align: left; }
   .stale-box { border-color: #fde68a; background: #fffbeb; }

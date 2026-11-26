@@ -9,6 +9,7 @@ const GROUP_CONTENT_FILL = '图文内容'
 const GROUP_DELIVERY_PAGE = '页面基础'
 const GROUP_DELIVERY_ELEMENTOR = 'Elementor 板块'
 const GROUP_DELIVERY_SITE = '站点基础'
+const GROUP_DELIVERY_TRACKING = '统计与追踪'
 
 interface SeedRule {
   groupName: string
@@ -249,6 +250,8 @@ const contractRuleDefs: SeedRule[] = [
 /** 网站交付检查规则：交付前质量检查，全部由机器检测 */
 const deliveryRuleDefs: SeedRule[] = [
   { groupName: GROUP_DELIVERY_SITE, ruleKey: 'delivery.sitemap', name: 'Sitemap 检查', scope: 'site' },
+  { groupName: GROUP_DELIVERY_TRACKING, ruleKey: 'delivery.analytics.ga', name: 'Google Analytics 检查', scope: 'site' },
+  { groupName: GROUP_DELIVERY_TRACKING, ruleKey: 'delivery.analytics.gtm', name: 'Google Tag Manager 检查', scope: 'site' },
   { groupName: GROUP_DELIVERY_PAGE, ruleKey: 'delivery.h1.count', name: 'H1 标签检查', scope: 'site' },
   { groupName: GROUP_DELIVERY_ELEMENTOR, ruleKey: 'delivery.elementor.hidden-both', name: 'Elementor 隐藏板块检查', scope: 'site' },
   {
@@ -288,7 +291,7 @@ export const BUILTIN_RULE_SETS: BuiltinRuleSetDef[] = [
   },
   {
     name: '网站交付检查',
-    description: '网站交付前的质量检查：验证 H1 标题存在且唯一，检查首页站点 Title / Favicon 与全站 No-Index，扫描 Elementor 板块是否残留同时隐藏于桌面与移动端的元素，并检查 Elementor 表单是否开启人机验证码（elementor-field-type-anti_spam_captcha）；H1、No-Index、隐藏板块与人机验证码按 wp-sitemap.xml 的页面/新闻/产品链接逐页检查，其他页面级规则按模板去重取代表页。',
+    description: '网站交付前的质量检查：验证 H1 标题存在且唯一，检查首页站点 Title / Favicon 与全站 No-Index，扫描 Elementor 板块是否残留同时隐藏于桌面与移动端的元素，检查 Elementor 表单是否开启人机验证码（elementor-field-type-anti_spam_captcha）；H1、No-Index 与隐藏板块按 wp-sitemap.xml 的页面/新闻/产品链接逐页检查，人机验证码按表单去重（侧边询盘等多页复用的小部件只计一次），其他页面级规则按模板去重取代表页。另附首页 Google Analytics / Tag Manager 安装情况记录，仅作信息展示，不参与异常判定。',
     scanPages: true,
     rules: deliveryRuleDefs
   }
@@ -601,6 +604,8 @@ export const DELIVERABLE_PRESETS: Record<string, string> = {
   'verify.support.rollback': '提供免费数据回滚 1 次',
   'verify.support.source': '提供免费源代码移交 1 次',
   'delivery.sitemap': '已配置站点地图（wp-sitemap.xml 可访问，含页面/新闻/产品）',
+  'delivery.analytics.ga': '已预埋 Google Analytics（gtag.js / GA4）',
+  'delivery.analytics.gtm': '已预埋 Google Tag Manager 容器',
   'delivery.h1.count': '每页 H1 标签唯一且已设置',
   'artifact.pagespeed.shots': '已生成 PageSpeed 移动端/桌面端得分截图',
   'delivery.elementor.hidden-both': '已清理同时隐藏于桌面与移动端的 Elementor 板块',

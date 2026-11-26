@@ -135,8 +135,9 @@ export default function SitesPage() {
   return (
     <div className="space-y-7">
       <PageHeader
+        eyebrow="Sites / Inventory"
         title="站点"
-        description="维护需要检测的网站。"
+        description="集中维护需要检测的网站。支持手动录入，也可以一次粘贴整份网址清单。"
         actions={
           <>
             <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}>
@@ -162,18 +163,30 @@ export default function SitesPage() {
         />
       ) : (
         <div className="space-y-3">
+          <div className="flex items-end justify-between gap-3">
+            <div>
+              <div className="eyebrow mb-2">Inventory</div>
+              <h2 className="text-xl font-extrabold tracking-tight">站点清单</h2>
+            </div>
+            <span className="text-xs text-foreground-subtle">共 {total} 个站点</span>
+          </div>
           <Card className="divide-y divide-border overflow-hidden">
             {sites.map((site) => (
-              <div key={site.id} className="grid gap-3 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto] sm:items-center">
-                <div className="min-w-0">
-                  <div className="truncate font-medium">{site.name}</div>
-                  {site.remark && <div className="mt-0.5 truncate text-xs text-foreground-subtle">{site.remark}</div>}
+              <div key={site.id} className="group grid gap-3 px-5 py-4 transition-colors hover:bg-primary-soft/20 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto] sm:items-center">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-foreground text-[13px] font-extrabold uppercase text-background">
+                    {site.name.slice(0, 1)}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="truncate text-[15px] font-bold">{site.name}</div>
+                    {site.remark && <div className="mt-0.5 truncate text-xs text-foreground-subtle">{site.remark}</div>}
+                  </div>
                 </div>
                 <a
                   href={site.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex min-w-0 items-center gap-1.5 text-sm text-foreground-muted hover:text-primary"
+                  className="inline-flex min-w-0 items-center gap-1.5 text-sm text-foreground-muted transition-colors hover:text-primary"
                 >
                   <span className="truncate">{displayUrl(site.url)}</span>
                   <ExternalLink className="h-3.5 w-3.5 shrink-0" />
@@ -185,7 +198,7 @@ export default function SitesPage() {
                       <Pencil className="h-3.5 w-3.5" />
                     </Button>
                     <Button variant="ghost" size="sm" onClick={() => remove(site)} aria-label={`删除 ${site.name}`}>
-                      <Trash2 className="h-3.5 w-3.5 text-danger" />
+                      <Trash2 className="h-3.5 w-3.5 text-danger opacity-60 group-hover:opacity-100" />
                     </Button>
                   </div>
                 </div>

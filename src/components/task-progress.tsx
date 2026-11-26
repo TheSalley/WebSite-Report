@@ -49,7 +49,7 @@ export function TaskProgressBar({
       </div>
 
       <div
-        className={`relative overflow-hidden rounded-full bg-black/[0.07] dark:bg-white/10 ${compact ? 'h-1.5' : 'h-2'}`}
+        className={`relative overflow-hidden rounded-full bg-black/[0.07] dark:bg-white/10 ${compact ? 'h-1.5' : 'h-2.5'}`}
         role="progressbar"
         aria-label={headline}
         aria-valuemin={0}
@@ -57,10 +57,10 @@ export function TaskProgressBar({
         aria-valuenow={indeterminate ? undefined : percent}
       >
         {queued || indeterminate ? (
-          <div className="progress-indeterminate h-full w-1/3 rounded-full bg-primary/70" />
+          <div className="progress-indeterminate h-full w-1/3 rounded-full bg-primary" />
         ) : (
           <div
-            className="relative h-full rounded-full bg-primary transition-[width] duration-700 ease-out"
+            className="relative h-full rounded-full bg-gradient-to-r from-primary to-[#ff6c4d] transition-[width] duration-700 ease-out"
             style={{ width: `${percent}%` }}
           >
             {percent > 0 && percent < 100 && <span className="progress-shimmer absolute inset-0 rounded-full" />}

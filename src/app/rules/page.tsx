@@ -349,8 +349,9 @@ export default function RulesPage() {
   return (
     <div className="space-y-7">
       <PageHeader
+        eyebrow="Rules / Playbook"
         title="规则"
-        description="用规则分组定义每次检测的范围。放入分组即启用，移除即停用。"
+        description="用规则分组定义每次检测的范围。放入分组即启用，移除即停用。分组也是报告章节的排序依据。"
         actions={<Button onClick={() => setCreateOpen(true)}><Plus className="h-4 w-4" /> 新建分组</Button>}
       />
 
@@ -359,22 +360,28 @@ export default function RulesPage() {
       {sets.length === 0 ? (
         <Empty icon={<ListChecks className="h-7 w-7" />} title="还没有规则分组" description="先新建一个分组，再从规则库添加需要的规则。" />
       ) : (
-        <div className="grid gap-4 md:grid-cols-[220px_minmax(0,1fr)]">
+        <div className="grid gap-5 md:grid-cols-[240px_minmax(0,1fr)]">
           <Card className="h-fit overflow-hidden">
-            <nav className="divide-y divide-border">
+            <div className="border-b border-border px-4 py-3">
+              <div className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-foreground-subtle">Rule sets</div>
+            </div>
+            <nav className="divide-y divide-border/70">
               {sets.map((set) => (
                 <button
                   key={set.id}
                   type="button"
                   onClick={() => void chooseSet(set)}
-                  className={`block w-full px-4 py-3 text-left transition-colors ${
+                  className={`relative block w-full px-4 py-3.5 text-left transition-colors ${
                     selectedId === set.id ? 'bg-primary-soft/60' : 'hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
                   }`}
                 >
-                  <span className={`block truncate text-sm font-medium ${selectedId === set.id ? 'text-primary-soft-foreground' : ''}`}>{set.name}</span>
+                  {selectedId === set.id && <span className="absolute inset-y-3 left-0 w-1 rounded-r-full bg-primary" />}
+                  <span className="flex items-center justify-between gap-2">
+                    <span className={`truncate text-sm font-bold ${selectedId === set.id ? 'text-primary-soft-foreground' : ''}`}>{set.name}</span>
+                    <span className="shrink-0 text-[10px] font-bold tabular-nums text-foreground-subtle">{selectedId === set.id ? rules.length : set.ruleCount ?? 0}</span>
+                  </span>
                   <span className="mt-0.5 block text-[11px] text-foreground-subtle">
-                    {selectedId === set.id ? rules.length : set.ruleCount ?? 0} 条规则
-                    {set.isBuiltin ? ' · 默认' : ''}
+                    条规则{set.isBuiltin ? ' · 默认' : ''}
                   </span>
                 </button>
               ))}
@@ -383,21 +390,25 @@ export default function RulesPage() {
 
           {selectedSet && (
             <div className="space-y-4">
-              <Card className="p-4 sm:p-5">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="truncate text-lg font-semibold">{form.name || '未命名分组'}</h2>
-                      {dirty && <span className="text-xs font-medium text-warning">未保存</span>}
+              <Card className="overflow-hidden">
+                <div className="hero-card p-5 text-white sm:p-6">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/40">Active rule set</span>
+                        {dirty && <span className="rounded-full bg-warning/20 px-2 py-0.5 text-[10px] font-bold text-warning">未保存</span>}
+                      </div>
+                      <h2 className="display-title mt-3 truncate text-3xl text-white">{form.name || '未命名分组'}</h2>
+                      <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-white/45">
+                        <span className="rounded-full bg-white/10 px-2.5 py-1 font-semibold text-white/75">{rules.length} 条规则</span>
+                        {form.scanPages && <span className="rounded-full bg-white/10 px-2.5 py-1 font-semibold text-white/75">多页面模板检查</span>}
+                      </div>
+                      {form.description && <p className="mt-3 max-w-xl text-sm leading-6 text-white/50">{form.description}</p>}
                     </div>
-                    <p className="mt-1 text-xs text-foreground-muted">
-                      {rules.length} 条规则{form.scanPages ? ' · 多页面模板检查' : ''}
-                    </p>
-                    {form.description && <p className="mt-1 text-sm text-foreground-muted">{form.description}</p>}
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <Button variant="outline" size="sm" onClick={openGroup}>分组设置</Button>
-                    <Button size="sm" onClick={openPicker}><Plus className="h-3.5 w-3.5" /> 添加规则</Button>
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" onClick={openGroup} className="inline-flex h-9 items-center rounded-full border border-white/15 bg-white/[0.06] px-3.5 text-xs font-semibold text-white/75 transition-colors hover:border-white/30 hover:bg-white/[0.12]">分组设置</button>
+                      <Button size="sm" onClick={openPicker}><Plus className="h-3.5 w-3.5" /> 添加规则</Button>
+                    </div>
                   </div>
                 </div>
               </Card>
@@ -497,10 +508,10 @@ export default function RulesPage() {
             <Label>说明</Label>
             <Textarea rows={3} value={form.description} onChange={(e) => { setForm({ ...form, description: e.target.value }); setDirty(true) }} placeholder="可选" />
           </label>
-          <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-3.5 py-3">
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-background/60 px-4 py-3.5">
             <div>
               <div className="text-sm font-medium">多页面模板检查</div>
-              <div className="mt-0.5 text-xs text-foreground-muted">按 sitemap 枚举并为页面级规则去重模板；H1 / 隐藏板块 / 人机验证码始终按 sitemap 全部页面、新闻、产品逐页检查。</div>
+              <div className="mt-0.5 text-xs text-foreground-muted">按 sitemap 枚举并为页面级规则去重模板；H1 / 隐藏板块按全部页面、新闻、产品逐页检查，人机验证码按表单去重；GA / GTM 仅记录首页安装情况，不作为异常。</div>
             </div>
             <Switch checked={form.scanPages} onCheckedChange={(checked) => { setForm({ ...form, scanPages: checked }); setDirty(true) }} />
           </div>
@@ -521,7 +532,7 @@ export default function RulesPage() {
         }
       >
         <div className="space-y-3">
-          <div className="flex gap-5 border-b border-border">
+          <div className="flex w-fit gap-1 rounded-xl bg-background/80 p-1">
             {pickerTabs.map((tab) => {
               const active = pickerCategory === tab.key
               return (
@@ -529,10 +540,10 @@ export default function RulesPage() {
                   key={tab.key}
                   type="button"
                   onClick={() => setPickerCategory(tab.key)}
-                  className={`-mb-px shrink-0 border-b-2 pb-2 text-xs font-medium transition-colors ${
+                  className={`shrink-0 rounded-lg px-3 py-2 text-xs font-bold transition-colors ${
                     active
-                      ? 'border-primary text-foreground'
-                      : 'border-transparent text-foreground-muted hover:text-foreground'
+                      ? 'bg-foreground text-background'
+                      : 'text-foreground-muted hover:text-foreground'
                   }`}
                 >
                   {tab.label}
@@ -548,17 +559,17 @@ export default function RulesPage() {
           {filteredCatalog.length === 0 ? (
             <Empty title="没有匹配的规则" description="换个关键词试试。" />
           ) : (
-            <div className="divide-y divide-border overflow-hidden rounded-lg border border-border">
+            <div className="divide-y divide-border overflow-hidden rounded-xl border border-border">
               {filteredCatalog.map((item) => {
                 const selected = pickerKeys.has(item.ruleKey)
                 const rule = byKey.get(item.ruleKey)
                 const kind = rule?.kind ?? item.kind ?? 'check'
                 return (
-                  <label key={item.ruleKey} className={`flex cursor-pointer items-start gap-2.5 px-3 py-2.5 transition-colors ${selected ? 'bg-primary-soft/30' : 'hover:bg-black/[0.025] dark:hover:bg-white/[0.03]'}`}>
+                  <label key={item.ruleKey} className={`flex cursor-pointer items-start gap-2.5 px-4 py-3 transition-colors ${selected ? 'bg-primary-soft/40' : 'hover:bg-primary-soft/15'}`}>
                     <input type="checkbox" checked={selected} onChange={(e) => togglePickerRule(item.ruleKey, e.target.checked)} className="mt-1 h-4 w-4 accent-primary" />
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-medium">{item.name}</span>
+                        <span className="text-sm font-bold">{item.name}</span>
                         <span className="text-[11px] text-foreground-subtle">
                           {categoryOf(kind) === 'functional' && kind === 'artifact' ? '截图产物' : kindMeta(kind).label}
                         </span>
@@ -629,7 +640,7 @@ function RuleItem({
           : ''
       }`}
     >
-      <div className={`flex items-start gap-1 px-2 py-3 transition-colors hover:bg-black/[0.025] dark:hover:bg-white/[0.03] ${open ? 'bg-black/[0.015] dark:bg-white/[0.02]' : ''}`}>
+      <div className={`flex items-start gap-1 px-3 py-3.5 transition-colors hover:bg-primary-soft/20 ${open ? 'bg-primary-soft/20' : ''}`}>
         <span
           draggable={draggable}
           onDragStart={(event) => {
@@ -649,18 +660,18 @@ function RuleItem({
           <span className="mt-0.5 text-foreground-subtle">{open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}</span>
           <span className="min-w-0 flex-1">
             <span className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-medium">{rule.name}</span>
-              <span className="rounded bg-black/[0.05] px-1.5 py-0.5 text-[10px] text-foreground-muted dark:bg-white/[0.07]">
+              <span className="text-sm font-bold">{rule.name}</span>
+              <span className="rounded-full bg-black/[0.05] px-2 py-0.5 text-[10px] font-semibold text-foreground-muted dark:bg-white/[0.07]">
                 {kindMeta(rule.kind ?? 'check').label}
               </span>
-              {rule.scope === 'site' && <span className="rounded bg-primary-soft px-1.5 py-0.5 text-[10px] font-medium text-primary-soft-foreground">站点级</span>}
+              {rule.scope === 'site' && <span className="rounded-full bg-primary-soft px-2 py-0.5 text-[10px] font-bold text-primary-soft-foreground">站点级</span>}
             </span>
             <span className="mt-0.5 block truncate text-xs text-foreground-subtle">{rule.description || rule.ruleKey}</span>
           </span>
         </button>
       </div>
       {open && (
-        <div className="border-t border-border bg-black/[0.015] px-4 py-4 dark:bg-black/10">
+        <div className="border-t border-border bg-background/60 px-5 py-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="space-y-1.5">
               <Label>类型</Label>

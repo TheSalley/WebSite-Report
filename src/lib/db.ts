@@ -145,6 +145,7 @@ export function getDb(): DatabaseSync {
     migrateNoIndexResults(db)
     migrateAddSiteTitleFaviconRule(db)
     migrateAddElementorCaptchaRule(db)
+    migrateAddAnalyticsRules(db)
     migrateContractDeliverableKinds(db)
     migrateGTranslateCheck(db)
     migratePrivacyPolicyDeliverable(db)
@@ -325,6 +326,10 @@ function ensureCompatColumns(sqlite: DatabaseSync): void {
   if (addResultKind) {
     sqlite.exec("ALTER TABLE check_results ADD COLUMN kind TEXT NOT NULL DEFAULT 'check'")
   }
+  // 新增：结果隐藏开关（旧库升级时容易漏列，导致隐藏写入失败）
+  if (!cols('check_results').includes('hidden')) {
+    sqlite.exec('ALTER TABLE check_results ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0')
+  }
   // 仅在首次补列时按旧数据分类；之后一律以 kind 字段为准，避免覆盖用户手动修改。
   if (addResultKind) {
     sqlite.prepare("UPDATE check_results SET kind = 'deliverable' WHERE status = 'verify'").run()
@@ -451,11 +456,13 @@ function migrateDeliveryRuleSetDescription(sqlite: DatabaseSync): void {
     '网站交付前的质量检查：验证代表页面 H1 标题存在且唯一，扫描 Elementor 板块是否残留同时隐藏于桌面与移动端的元素；默认按 sitemap 枚举整站页面并按模板去重（新闻/产品等模板页只测代表页）。'
   const newText =
     '网站交付前的质量检查：验证 H1 标题存在且唯一，扫描 Elementor 板块是否残留同时隐藏于桌面与移动端的元素；H1 与隐藏板块按 wp-sitemap.xml 的页面/新闻/产品链接逐页检查，其他页面级规则按模板去重取代表页。'
+  const latestText =
+    BUILTIN_RULE_SETS.find((item) => item.name === '网站交付检查')?.description ?? newText
   sqlite.exec('BEGIN')
   try {
     sqlite
-      .prepare('UPDATE rule_sets SET description = ? WHERE name = ? AND description = ?')
-      .run(newText, '网站交付检查', oldText)
+      .prepare('UPDATE rule_sets SET description = ? WHERE name = ? AND description IN (?, ?)')
+      .run(latestText, '网站交付检查', oldText, newText)
     sqlite.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, '1')").run(marker)
     sqlite.exec('COMMIT')
   } catch (err) {
@@ -693,6 +700,56 @@ function migrateAddElementorCaptchaRule(sqlite: DatabaseSync): void {
         sqlite
           .prepare('UPDATE rule_sets SET description = ?, updatedAt = ? WHERE id = ? AND description = ?')
           .run(def.description, new Date().toISOString(), rs.id, oldText)
+      }
+    }
+    sqlite.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, '1')").run(marker)
+    sqlite.exec('COMMIT')
+  } catch (err) {
+    sqlite.exec('ROLLBACK')
+    throw err
+  }
+}
+
+/**
+ * 新增 GA / GTM 信息记录规则：写入内置「网站交付检查」的统计与追踪分组。
+ * 仅记录是否检测到，不作为异常；状态恒为通过。
+ * 仅在规则缺失时插入，避免覆盖用户已调整的规则集或重新启用已删除的规则。
+ */
+function migrateAddAnalyticsRules(sqlite: DatabaseSync): void {
+  const marker = 'migration.analyticsRules.v1'
+  const done = sqlite.prepare('SELECT value FROM settings WHERE key = ?').get(marker) as SqlRow | undefined
+  if (done) return
+
+  const def = BUILTIN_RULE_SETS.find((item) => item.name === '网站交付检查')
+  const seeds = (def?.rules ?? []).filter((rule) => rule.ruleKey.startsWith('delivery.analytics.'))
+  const rs = sqlite
+    .prepare('SELECT id FROM rule_sets WHERE name = ? AND isBuiltin = 1')
+    .get('网站交付检查') as { id: number } | undefined
+
+  sqlite.exec('BEGIN')
+  try {
+    if (rs && seeds.length > 0) {
+      const find = sqlite.prepare('SELECT 1 AS found FROM rules WHERE ruleSetId = ? AND ruleKey = ?')
+      const nextSort = sqlite.prepare('SELECT COALESCE(MAX(sortOrder), -1) + 1 AS n FROM rules WHERE ruleSetId = ?')
+      const insert = sqlite.prepare(
+        `INSERT INTO rules (ruleSetId, groupName, ruleKey, name, enabled, description, deliverable, scope, kind, params, sortOrder)
+         VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)`
+      )
+      for (const seed of seeds) {
+        const exists = find.get(rs.id, seed.ruleKey) as SqlRow | undefined
+        if (exists) continue
+        insert.run(
+          rs.id,
+          seed.groupName,
+          seed.ruleKey,
+          seed.name,
+          seed.description ?? null,
+          seed.deliverable ?? DELIVERABLE_PRESETS[seed.ruleKey] ?? '',
+          seed.scope ?? 'site',
+          seed.kind ?? 'check',
+          JSON.stringify(seed.params ?? {}),
+          num((nextSort.get(rs.id) as SqlRow).n)
+        )
       }
     }
     sqlite.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, '1')").run(marker)

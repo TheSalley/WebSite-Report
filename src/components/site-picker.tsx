@@ -108,7 +108,7 @@ export function SitePicker({
   const visible = filtered.slice(startIndex, endIndex)
 
   return (
-    <div className="rounded-lg border border-border bg-panel">
+    <div className="overflow-hidden rounded-xl border border-border bg-panel">
       <div className="relative border-b border-border/70">
         <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-foreground-subtle" />
         <input
@@ -161,7 +161,7 @@ export function SitePicker({
                   style={{ top: index * ROW_HEIGHT, height: ROW_HEIGHT }}
                   className={`absolute inset-x-0 flex items-center gap-2 border-b border-border/40 px-3 text-left transition-colors ${
                     selected
-                      ? 'bg-primary-soft text-primary-soft-foreground'
+                      ? 'bg-primary-soft/70 text-primary-soft-foreground'
                       : active
                         ? 'bg-black/[0.045] dark:bg-white/[0.06]'
                         : 'hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'

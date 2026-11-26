@@ -15,13 +15,16 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
 
   return (
     <div className="mx-auto max-w-4xl">
-      <div className="no-print mb-4 flex items-center justify-between">
-        <h1 className="text-lg font-bold">报告 # {id}</h1>
+      <div className="no-print mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="eyebrow mb-1.5">Report preview</div>
+          <h1 className="text-xl font-extrabold tracking-tight">报告 # {id}</h1>
+        </div>
         {!error && (
         <div className="flex gap-2">
           <a
             href={`/api/tasks/${id}/report?format=pdf`}
-            className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary-hover"
+            className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm shadow-primary/20 transition-colors hover:bg-primary-hover"
           >
             <FileDown className="h-4 w-4" /> 下载 PDF
           </a>
@@ -34,7 +37,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
           报告生成失败：{error}
         </div>
       ) : (
-        <div className="report-print-area overflow-hidden rounded-xl border border-border bg-white shadow-sm" dangerouslySetInnerHTML={{ __html: html }} />
+        <div className="report-print-area overflow-hidden rounded-2xl border border-border bg-white shadow-md" dangerouslySetInnerHTML={{ __html: html }} />
       )}
     </div>
   )

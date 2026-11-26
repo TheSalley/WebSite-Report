@@ -18,11 +18,11 @@ import {
   CircleMinus,
   Clock3
 } from 'lucide-react'
-import { Button, Card, Empty, Input, PageHeader, Select, Spinner, StatusBadge } from '@/components/ui'
+import { Button, Card, Empty, Input, PageHeader, Spinner, StatusBadge } from '@/components/ui'
 import { useConfirm } from '@/components/confirm'
 import { TaskProgressBar } from '@/components/task-progress'
-import type { CheckResult, CheckStatus } from '@/lib/types'
-import type { TaskRow } from '@/lib/runs-view'
+import type { CheckResult } from '@/lib/types'
+import type { ResultFilter, TaskRow } from '@/lib/runs-view'
 import { fmtTime, groupResultsByPage, psShotUrl, STATUS_FILTERS, statusCounts } from '@/lib/runs-view'
 import { displayUrl, pageLabel } from '@/lib/display'
 import { isArtifactResult, isCheckResult, isDeliverableResult } from '@/lib/rule-kinds'
@@ -31,16 +31,14 @@ import { fetchJson, friendlyError } from '@/lib/client-fetch'
 const CHECK_STATUS_OPTIONS = [
   { value: 'pass', label: '通过' },
   { value: 'fail', label: '失败' },
-  { value: 'skip', label: '跳过' },
-  { value: 'hidden', label: '隐藏（不进报告）' }
+  { value: 'skip', label: '跳过' }
 ]
 
 const DELIVERABLE_STATUS_OPTIONS = [
   { value: 'pass', label: '已确认' },
   { value: 'fail', label: '不通过' },
   { value: 'skip', label: '跳过' },
-  { value: 'verify', label: '待验收' },
-  { value: 'hidden', label: '隐藏（不进报告）' }
+  { value: 'verify', label: '待验收' }
 ]
 
 export default function TaskDetailPage() {
@@ -53,7 +51,7 @@ export default function TaskDetailPage() {
   const [loading, setLoading] = React.useState(true)
   const [resultsLoading, setResultsLoading] = React.useState(true)
   const [error, setError] = React.useState('')
-  const [statusFilter, setStatusFilter] = React.useState<CheckStatus | 'all'>('all')
+  const [statusFilter, setStatusFilter] = React.useState<ResultFilter>('all')
   const [deliverableDrafts, setDeliverableDrafts] = React.useState<Record<number, string>>({})
   const [saving, setSaving] = React.useState(false)
   const [shotUploading, setShotUploading] = React.useState<'' | 'mobile' | 'desktop'>('')
@@ -63,7 +61,6 @@ export default function TaskDetailPage() {
   const [logsLoading, setLogsLoading] = React.useState(false)
   const [cancelling, setCancelling] = React.useState(false)
   const [showPages, setShowPages] = React.useState(false)
-  const [showHidden, setShowHidden] = React.useState(false)
   const wasRunningRef = React.useRef(false)
   const shotFileRef = React.useRef<HTMLInputElement | null>(null)
   const shotStrategyRef = React.useRef<'mobile' | 'desktop'>('mobile')
@@ -113,15 +110,24 @@ export default function TaskDetailPage() {
     }
   }, [loadTask, loadResults])
 
-  const updateStatus = async (resultId: number, status: string) => {
+  const updateStatus = async (resultId: number, status: string, hiddenNow = false) => {
     // 「隐藏」不是状态：单独写 hidden 标记，报告与统计都会忽略该项
-    const body = status === 'hidden' ? { hidden: true } : { status, hidden: false }
-    await fetch(`/api/tasks/${taskId}/results/${resultId}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    })
-    await Promise.all([loadResults(), loadTask()])
+    const body = status === 'hidden' ? { hidden: !hiddenNow } : { status, hidden: false }
+    try {
+      const res = await fetch(`/api/tasks/${taskId}/results/${resultId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      })
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error(data.error ?? '保存失败')
+      }
+      setError('')
+      await Promise.all([loadResults(), loadTask()])
+    } catch (e) {
+      setError(friendlyError(e))
+    }
   }
 
   const saveDeliverables = async () => {
@@ -201,14 +207,17 @@ export default function TaskDetailPage() {
     }
   }
 
-  const hiddenCount = results.filter((r) => r.hidden).length
-  const visibleSource = results.filter((r) => showHidden || !r.hidden)
-  const checkResults = visibleSource.filter(isCheckResult)
-  const deliverableResults = visibleSource.filter(isDeliverableResult)
+  const showHidden = statusFilter === 'hidden'
+  const source = results.filter((r) => (showHidden ? r.hidden : !r.hidden))
+  const checkResults = source.filter(isCheckResult)
+  const deliverableResults = source.filter(isDeliverableResult)
   const artifactResults = results.filter(isArtifactResult)
-  const visibleChecks = checkResults.filter((result) => statusFilter === 'all' || result.status === statusFilter)
+  const visibleChecks = checkResults.filter(
+    (result) => showHidden || statusFilter === 'all' || result.status === statusFilter
+  )
   const visibleDeliverables = deliverableResults.filter(
     (result) =>
+      showHidden ||
       statusFilter === 'all' ||
       (statusFilter === 'verify' && result.status === 'verify') ||
       (statusFilter === 'skip' && result.status === 'skip')
@@ -244,6 +253,7 @@ export default function TaskDetailPage() {
           <ArrowLeft className="h-4 w-4" /> 返回检测
         </Link>
         <PageHeader
+          eyebrow="Run detail"
           title={task.site?.name ?? `站点 #${task.siteId}`}
           description={displayUrl(task.site?.url ?? '')}
           actions={
@@ -271,24 +281,36 @@ export default function TaskDetailPage() {
       {error && <div className="rounded-lg bg-danger-soft px-4 py-3 text-sm text-danger-soft-foreground">{error}</div>}
 
       <Card className="overflow-hidden">
-        <div className="grid grid-cols-2 divide-x divide-y divide-border sm:grid-cols-4 sm:divide-y-0">
-          <Stat label="状态" value={<StatusBadge status={task.status} />} />
-          <Stat label="检测通过" value={<span className="text-success">{task.passCount}</span>} />
-          <Stat label="检测失败" value={<span className="text-danger">{task.failCount}</span>} />
-          <Stat label="合同待验收" value={<span className="text-primary">{task.verifyCount ?? 0}</span>} />
-        </div>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border px-5 py-3 text-xs text-foreground-muted">
-          <span className="inline-flex items-center gap-1.5"><Clock3 className="h-3.5 w-3.5" /> {fmtTime(task.startedAt)}</span>
-          {duration !== null && <span>耗时 {duration}s</span>}
-          <span>{task.ruleSet?.name ?? `规则 #${task.ruleSetId}`}</span>
-          <span>任务 #{task.id}</span>
-        </div>
-
-        {task.status === 'running' && task.progress && (
-          <div className="border-t border-border bg-primary-soft/50 px-5 py-3.5">
-            <TaskProgressBar progress={task.progress} />
+        <div className="grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+          <div className="hero-card p-5 text-white sm:p-6">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/40">Run summary</span>
+              <StatusBadge status={task.status} />
+            </div>
+            <div className="mt-5 flex items-end gap-2">
+              <span className="stage-number text-6xl">{task.passCount}</span>
+              <span className="mb-2 text-sm font-semibold text-white/45">项通过</span>
+              <span className="mb-3 ml-auto inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white/65">
+                <Clock3 className="h-3 w-3" /> {fmtTime(task.startedAt)}
+              </span>
+            </div>
+            <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-white/10 pt-4 text-xs text-white/45">
+              {duration !== null && <span>耗时 <b className="font-semibold text-white/75">{duration}s</b></span>}
+              <span>{task.ruleSet?.name ?? `规则 #${task.ruleSetId}`}</span>
+              <span>任务 #{task.id}</span>
+            </div>
+            {task.status === 'running' && task.progress && (
+              <div className="mt-4 rounded-xl bg-white/[0.06] p-3">
+                <TaskProgressBar progress={task.progress} />
+              </div>
+            )}
           </div>
-        )}
+          <div className="grid grid-cols-3 divide-x divide-border bg-panel">
+            <Stat label="失败" value={task.failCount} tone="danger" />
+            <Stat label="待验收" value={task.verifyCount ?? 0} tone="neutral" />
+            <Stat label="跳过" value={task.skipCount ?? 0} tone="muted" />
+          </div>
+        </div>
       </Card>
 
       {task.pageSet &&
@@ -333,6 +355,28 @@ export default function TaskDetailPage() {
                   </li>
                 ))}
               </ul>
+              {task.pageSet.contentUrls && (
+                <div className="mt-3 space-y-2">
+                  {([
+                    ['页面', task.pageSet.contentUrls.pages],
+                    ['新闻', task.pageSet.contentUrls.posts],
+                    ['产品', task.pageSet.contentUrls.products]
+                  ] as const)
+                    .filter(([, list]) => list.length > 0)
+                    .map(([label, list]) => (
+                      <details key={label} className="rounded-lg border border-border">
+                        <summary className="cursor-pointer px-3 py-2 text-xs font-bold text-foreground-muted">
+                          {label}（{list.length}）
+                        </summary>
+                        <ul className="divide-y divide-border border-t border-border">
+                          {list.map((url) => (
+                            <li key={url} className="px-3 py-1.5 font-mono text-[11px] text-foreground-muted">{displayUrl(url)}</li>
+                          ))}
+                        </ul>
+                      </details>
+                    ))}
+                </div>
+              )}
             </div>
           )}
         </Card>
@@ -348,32 +392,21 @@ export default function TaskDetailPage() {
         />
       ) : (
         <>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="sticky top-16 z-10 -mx-1 flex flex-wrap gap-1.5 rounded-2xl border border-border/70 bg-background/85 p-1.5 backdrop-blur-xl lg:top-4">
             {STATUS_FILTERS.map(({ key, label }) => (
               <button
                 key={key}
+                type="button"
                 onClick={() => setStatusFilter(key)}
-                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                className={`rounded-xl px-3.5 py-2 text-xs font-bold transition-colors ${
                   statusFilter === key
                     ? 'bg-foreground text-background'
-                    : 'text-foreground-muted hover:bg-black/[0.05] hover:text-foreground dark:hover:bg-white/[0.07]'
+                    : 'text-foreground-muted hover:bg-black/[0.045] hover:text-foreground dark:hover:bg-white/[0.07]'
                 }`}
               >
-                {label} <span className="ml-0.5 opacity-60">{statusCounts(results, key)}</span>
+                {label} <span className="ml-0.5 tabular-nums opacity-50">{statusCounts(results, key)}</span>
               </button>
             ))}
-            {hiddenCount > 0 && (
-              <button
-                onClick={() => setShowHidden((v) => !v)}
-                className={`ml-auto rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                  showHidden
-                    ? 'bg-foreground text-background'
-                    : 'text-foreground-muted hover:bg-black/[0.05] hover:text-foreground dark:hover:bg-white/[0.07]'
-                }`}
-              >
-                {showHidden ? '不显示已隐藏' : '显示已隐藏'} <span className="ml-0.5 opacity-60">{hiddenCount}</span>
-              </button>
-            )}
           </div>
 
           {psShots && (
@@ -408,7 +441,10 @@ export default function TaskDetailPage() {
 
           {visibleChecks.length > 0 && statusFilter !== 'verify' && (
             <section className="space-y-4">
-              <SectionTitle title="机器检测" description={`${checkResults.length} 项，计入通过率。`} />
+              <SectionTitle
+                title="机器检测"
+                description={showHidden ? `${checkResults.length} 项已隐藏。` : `${checkResults.length} 项，计入通过率。`}
+              />
               {Array.from(pages.entries()).map(([pageUrl, items]) => {
                 const pageItems = items.filter((r) => showHidden || statusFilter === 'all' || r.status === statusFilter)
                 if (pageItems.length === 0) return null
@@ -416,13 +452,13 @@ export default function TaskDetailPage() {
                 return (
                   <div key={pageUrl || '__home__'} className="space-y-2">
                     <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className="font-medium">{pageLabel(pageUrl, { max: 70 })}</span>
-                      <span className="text-foreground-subtle">{pageItems.length} 项</span>
-                      {failures > 0 && <span className="text-danger">{failures} 项失败</span>}
+                      <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-foreground text-[10px] font-extrabold text-background">{pageItems.length}</span>
+                      <span className="font-semibold">{pageLabel(pageUrl, { max: 70 })}</span>
+                      {failures > 0 && <span className="rounded-full bg-danger-soft px-2 py-0.5 font-bold text-danger">{failures} 项失败</span>}
                     </div>
                     <Card className="divide-y divide-border overflow-hidden">
                       {pageItems.map((r) => (
-                        <ResultRow key={r.id} result={r} options={CHECK_STATUS_OPTIONS} onStatus={(status) => updateStatus(r.id, status)} />
+                        <ResultRow key={r.id} result={r} options={CHECK_STATUS_OPTIONS} onStatus={(status) => updateStatus(r.id, status, !!r.hidden)} />
                       ))}
                     </Card>
                   </div>
@@ -436,19 +472,17 @@ export default function TaskDetailPage() {
               <SectionTitle title="合同文案" description="人工确认交付结果，不计入检测通过率。" />
               <Card className="divide-y divide-border overflow-hidden">
                 {visibleDeliverables.map((r) => (
-                  <div key={r.id} className={`px-4 py-3.5 ${r.hidden ? 'opacity-55' : ''}`}>
+                  <div key={r.id} className={`px-5 py-4 ${r.hidden ? 'opacity-55' : ''}`}>
                     <div className="flex flex-wrap items-center gap-2">
-                      {r.hidden ? (
-                        <span className="rounded bg-black/[0.06] px-1.5 py-0.5 text-[10px] text-foreground-muted dark:bg-white/10">已隐藏</span>
-                      ) : (
-                        <StatusBadge status={r.status} />
-                      )}
-                      <span className="text-sm font-medium">{r.ruleName}</span>
-                      <Select
-                        value={r.hidden ? 'hidden' : r.status}
-                        onChange={(status) => updateStatus(r.id, status)}
+                      {!r.hidden && <StatusBadge status={r.status} />}
+                      <span className="text-sm font-bold">{r.ruleName}</span>
+                    </div>
+                    <div className="mt-2">
+                      <StatusActions
+                        value={r.status}
+                        hidden={!!r.hidden}
                         options={DELIVERABLE_STATUS_OPTIONS}
-                        className="ml-auto h-7 w-[132px] text-xs"
+                        onStatus={(status) => updateStatus(r.id, status, !!r.hidden)}
                       />
                     </div>
                     <p className="mt-1 text-xs leading-5 text-foreground-muted">{r.description || '—'}</p>
@@ -456,7 +490,7 @@ export default function TaskDetailPage() {
                       placeholder="交付成果（留空沿用预设文案）"
                       value={deliverableDrafts[r.id] ?? r.deliverable ?? ''}
                       onChange={(e) => setDeliverableDrafts((d) => ({ ...d, [r.id]: e.target.value }))}
-                      className="mt-2 h-8 text-xs"
+                      className="mt-2 h-9 text-xs"
                     />
                   </div>
                 ))}
@@ -469,9 +503,9 @@ export default function TaskDetailPage() {
               <SectionTitle title="功能产物" description="证据留存，不参与评分。" />
               <Card className="divide-y divide-border overflow-hidden">
                 {artifactResults.map((r) => (
-                  <div key={r.id} className="flex flex-wrap items-center gap-2 px-4 py-3">
+                  <div key={r.id} className="flex flex-wrap items-center gap-2 px-5 py-4">
                     <StatusBadge status={r.status} />
-                    <span className="text-sm font-medium">{r.ruleName}</span>
+                    <span className="text-sm font-bold">{r.ruleName}</span>
                     <span className="text-xs text-foreground-muted">{r.actualValue || r.description || '—'}</span>
                   </div>
                 ))}
@@ -482,7 +516,7 @@ export default function TaskDetailPage() {
       )}
 
       <Card>
-        <button type="button" onClick={loadLogs} className="flex w-full items-center gap-2 px-5 py-3.5 text-left text-sm font-medium">
+        <button type="button" onClick={loadLogs} className="flex w-full items-center gap-2 px-5 py-4 text-left text-sm font-bold">
           <ScrollText className="h-4 w-4 text-foreground-subtle" /> 任务日志
           {logsOpen ? <ChevronUp className="ml-auto h-4 w-4 text-foreground-subtle" /> : <ChevronDown className="ml-auto h-4 w-4 text-foreground-subtle" />}
         </button>
@@ -506,20 +540,29 @@ export default function TaskDetailPage() {
   )
 }
 
-function Stat({ label, value }: { label: string; value: React.ReactNode }) {
+function Stat({
+  label,
+  value,
+  tone = 'neutral'
+}: {
+  label: string
+  value: React.ReactNode
+  tone?: 'danger' | 'neutral' | 'muted'
+}) {
+  const toneClass = tone === 'danger' ? 'text-danger' : tone === 'muted' ? 'text-foreground-subtle' : 'text-foreground'
   return (
-    <div className="px-5 py-4">
-      <div className="text-xs text-foreground-subtle">{label}</div>
-      <div className="mt-1 text-xl font-semibold tabular-nums">{value}</div>
+    <div className="flex flex-col justify-between px-4 py-5 sm:px-5">
+      <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-foreground-subtle">{label}</div>
+      <div className={`mt-4 stage-number text-4xl ${toneClass}`}>{value}</div>
     </div>
   )
 }
 
 function SectionTitle({ title, description }: { title: string; description?: string }) {
   return (
-    <div>
-      <h2 className="text-sm font-semibold">{title}</h2>
-      {description && <p className="mt-0.5 text-xs text-foreground-muted">{description}</p>}
+    <div className="flex items-end justify-between gap-3 border-b border-border pb-2.5">
+      <h2 className="text-base font-extrabold tracking-tight">{title}</h2>
+      {description && <p className="text-right text-xs text-foreground-muted">{description}</p>}
     </div>
   )
 }
@@ -553,19 +596,15 @@ function ResultRow({
   const Icon = result.status === 'pass' ? CheckCircle2 : result.status === 'fail' ? CircleAlert : CircleMinus
   const iconColor = result.status === 'pass' ? 'text-success' : result.status === 'fail' ? 'text-danger' : 'text-foreground-subtle'
   return (
-    <div className={`flex gap-3 px-4 py-3.5 ${result.hidden ? 'opacity-55' : ''}`}>
+    <div className={`flex gap-3 px-5 py-4 transition-colors hover:bg-primary-soft/15 ${result.hidden ? 'opacity-55' : ''}`}>
       <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${iconColor}`} />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="text-sm font-medium">{result.ruleName}</span>
+          <span className="text-sm font-bold">{result.ruleName}</span>
           <span className="text-xs text-foreground-subtle">{result.groupName}</span>
-          {result.hidden && <span className="rounded bg-black/[0.06] px-1.5 py-0.5 text-[10px] text-foreground-muted dark:bg-white/10">已隐藏</span>}
-          <Select
-            value={result.hidden ? 'hidden' : result.status}
-            onChange={onStatus}
-            options={options}
-            className="ml-auto h-7 w-[132px] text-xs"
-          />
+        </div>
+        <div className="mt-2">
+          <StatusActions value={result.status} hidden={!!result.hidden} options={options} onStatus={onStatus} />
         </div>
         <dl className="mt-1.5 grid gap-x-4 gap-y-1 text-xs sm:grid-cols-2">
           <div className="flex gap-1.5"><dt className="shrink-0 text-foreground-subtle">实际</dt><dd className="min-w-0 break-all text-foreground-muted">{result.actualValue || '—'}</dd></div>
@@ -573,6 +612,42 @@ function ResultRow({
         </dl>
         {result.description && <p className="mt-1 text-xs leading-5 text-foreground-subtle">{result.description}</p>}
       </div>
+    </div>
+  )
+}
+
+function StatusActions({
+  value,
+  hidden,
+  options,
+  onStatus
+}: {
+  value: string
+  hidden: boolean
+  options: { value: string; label: string }[]
+  onStatus: (status: string) => void
+}) {
+  const items = [...options, { value: 'hidden', label: hidden ? '已隐藏' : '隐藏' }]
+  return (
+    <div className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-xl border border-border bg-panel p-0.5">
+      {items.map((option) => {
+        const selected = option.value === 'hidden' ? hidden : !hidden && value === option.value
+        return (
+          <button
+            key={option.value}
+            type="button"
+            onClick={() => onStatus(option.value)}
+            aria-pressed={selected}
+            className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors ${
+              selected
+                ? 'bg-foreground text-background shadow-sm'
+                : 'text-foreground-subtle hover:bg-black/[0.045] hover:text-foreground dark:hover:bg-white/[0.07]'
+            }`}
+          >
+            {option.label}
+          </button>
+        )
+      })}
     </div>
   )
 }

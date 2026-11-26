@@ -112,6 +112,10 @@ export interface SiteDataByRuleKey {
   'delivery.elementor.captcha'?: {
     pages: {
       url: string
+      /** 该表单出现的页面（多页复用的同一表单按一条记录） */
+      pages?: string[]
+      /** 表单名称/序号 */
+      form?: string
       forms: number
       captchaForms: number
       captchaFields: number
@@ -119,7 +123,11 @@ export interface SiteDataByRuleKey {
       missing: string[]
     }[]
   }
-  'delivery.sitemap'?: unknown
+  'delivery.sitemap'?: {
+    sitemaps: string[]
+    counts: SitemapContentCounts
+    urls?: SitemapContentUrls
+  }
   /** 首页站点 Title 与 Favicon 原始值（报告展示具体值与图标） */
   'seo.site.title-favicon'?: { title?: string; faviconUrl?: string }
   [ruleKey: string]: unknown
@@ -138,6 +146,13 @@ export interface SitemapContentCounts {
   products: number
 }
 
+/** sitemap 内容明细：按类型保存 URL，供报告逐条列出 */
+export interface SitemapContentUrls {
+  pages: string[]
+  posts: string[]
+  products: string[]
+}
+
 /** 检测页面集合（sitemap 枚举 + 模板去重结果） */
 export interface TaskPageSet {
   /** 枚举到的 sitemap URL */
@@ -148,6 +163,8 @@ export interface TaskPageSet {
   locTotal: number
   /** 页面/新闻/产品数量（taxonomy、用户、其他 CPT 不计入） */
   contentCounts?: SitemapContentCounts
+  /** 页面/新闻/产品的具体 URL（报告展示明细） */
+  contentUrls?: SitemapContentUrls
   /** 按 sitemap 内容链接逐页检查的数量（H1、隐藏板块、No-Index 使用） */
   contentPageCount?: number
   /** 本次任务是否按 sitemap 内容链接逐页采集了快照（H1 / 隐藏板块 / No-Index） */
