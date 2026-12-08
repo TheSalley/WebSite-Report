@@ -161,12 +161,12 @@ export function Dialog({
   if (!open) return null
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-[#17110f]/60 backdrop-blur-md" onClick={onClose} />
+      <div className="absolute inset-0 bg-[#07111f]/65 backdrop-blur-md" onClick={onClose} />
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`relative w-full ${width} overflow-hidden rounded-2xl border border-border bg-panel shadow-2xl shadow-black/25`}
+        className={`dialog-panel relative w-full ${width} overflow-hidden rounded-2xl border border-border bg-panel shadow-2xl shadow-black/25`}
       >
         <div className="flex items-center justify-between gap-3 border-b border-border/70 px-5 py-4">
           <h3 className="text-lg font-extrabold tracking-tight">{title}</h3>
@@ -239,7 +239,7 @@ export function PageHeader({
   eyebrow?: string
 }) {
   return (
-    <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
+    <header className="page-header flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
       <div className="min-w-0">
         {eyebrow && <div className="eyebrow mb-2.5">{eyebrow}</div>}
         <h1 className="display-title text-[2rem] text-foreground sm:text-[2.55rem]">{title}</h1>

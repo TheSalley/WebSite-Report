@@ -135,9 +135,9 @@ export default function SitesPage() {
   return (
     <div className="space-y-7">
       <PageHeader
-        eyebrow="Sites / Inventory"
+        eyebrow="资产 / 站点清单"
         title="站点"
-        description="集中维护需要检测的网站。支持手动录入，也可以一次粘贴整份网址清单。"
+        description="维护需要检测的网站，可逐条录入，也可粘贴多条网址批量导入。"
         actions={
           <>
             <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}>
@@ -165,35 +165,32 @@ export default function SitesPage() {
         <div className="space-y-3">
           <div className="flex items-end justify-between gap-3">
             <div>
-              <div className="eyebrow mb-2">Inventory</div>
-              <h2 className="text-xl font-extrabold tracking-tight">站点清单</h2>
+              <div className="eyebrow mb-2">资产登记 / 目标站点</div>
+              <h2 className="text-xl font-extrabold tracking-tight">检测对象</h2>
             </div>
-            <span className="text-xs text-foreground-subtle">共 {total} 个站点</span>
+            <span className="font-mono text-xs tabular-nums text-foreground-subtle">{String(total).padStart(2, '0')} 个对象</span>
           </div>
-          <Card className="divide-y divide-border overflow-hidden">
-            {sites.map((site) => (
-              <div key={site.id} className="group grid gap-3 px-5 py-4 transition-colors hover:bg-primary-soft/20 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto] sm:items-center">
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-foreground text-[13px] font-extrabold uppercase text-background">
-                    {site.name.slice(0, 1)}
-                  </span>
-                  <div className="min-w-0">
-                    <div className="truncate text-[15px] font-bold">{site.name}</div>
-                    {site.remark && <div className="mt-0.5 truncate text-xs text-foreground-subtle">{site.remark}</div>}
+          <div className="site-directory" role="table" aria-label="检测对象清单">
+            <div className="site-directory__head" role="row">
+              <span role="columnheader">编号</span>
+              <span role="columnheader">站点</span>
+              <span role="columnheader">目标地址</span>
+              <span role="columnheader">登记日期</span>
+              <span role="columnheader" aria-label="操作" />
+            </div>
+            <div className="site-directory__body">
+              {sites.map((site) => (
+                <div key={site.id} className="site-directory__row group" role="row">
+                  <span className="site-directory__index" role="cell">S-{String(site.id).padStart(3, '0')}</span>
+                  <div className="site-directory__identity" role="cell">
+                    <span className="site-directory__monogram">{site.name.trim().slice(0, 1) || '站'}</span>
+                    <span className="min-w-0"><strong>{site.name}</strong><small>{site.remark || '常规检测对象'}</small></span>
                   </div>
-                </div>
-                <a
-                  href={site.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex min-w-0 items-center gap-1.5 text-sm text-foreground-muted transition-colors hover:text-primary"
-                >
-                  <span className="truncate">{displayUrl(site.url)}</span>
-                  <ExternalLink className="h-3.5 w-3.5 shrink-0" />
-                </a>
-                <div className="flex items-center justify-between gap-2 sm:justify-end">
-                  <span className="text-xs tabular-nums text-foreground-subtle">{new Date(site.createdAt).toLocaleDateString('zh-CN')}</span>
-                  <div className="flex items-center gap-0.5">
+                  <a href={site.url} target="_blank" rel="noreferrer" className="site-directory__url" role="cell" title={site.url}>
+                    <span>{displayUrl(site.url)}</span><ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                  </a>
+                  <time className="site-directory__date" role="cell">{new Date(site.createdAt).toLocaleDateString('zh-CN')}</time>
+                  <div className="site-directory__actions" role="cell">
                     <Button variant="ghost" size="sm" onClick={() => openEdit(site)} aria-label={`编辑 ${site.name}`}>
                       <Pencil className="h-3.5 w-3.5" />
                     </Button>
@@ -202,9 +199,9 @@ export default function SitesPage() {
                     </Button>
                   </div>
                 </div>
-              </div>
-            ))}
-            </Card>
+              ))}
+            </div>
+          </div>
 
           {totalPages > 1 && (
             <div className="flex items-center justify-between gap-3 pt-1">

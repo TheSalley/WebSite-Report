@@ -253,7 +253,7 @@ export default function TaskDetailPage() {
           <ArrowLeft className="h-4 w-4" /> 返回检测
         </Link>
         <PageHeader
-          eyebrow="Run detail"
+          eyebrow="检测详情 / 结果证据"
           title={task.site?.name ?? `站点 #${task.siteId}`}
           description={displayUrl(task.site?.url ?? '')}
           actions={
@@ -280,38 +280,40 @@ export default function TaskDetailPage() {
 
       {error && <div className="rounded-lg bg-danger-soft px-4 py-3 text-sm text-danger-soft-foreground">{error}</div>}
 
-      <Card className="overflow-hidden">
-        <div className="grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
-          <div className="hero-card p-5 text-white sm:p-6">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/40">Run summary</span>
-              <StatusBadge status={task.status} />
-            </div>
-            <div className="mt-5 flex items-end gap-2">
-              <span className="stage-number text-6xl">{task.passCount}</span>
-              <span className="mb-2 text-sm font-semibold text-white/45">项通过</span>
-              <span className="mb-3 ml-auto inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white/65">
-                <Clock3 className="h-3 w-3" /> {fmtTime(task.startedAt)}
-              </span>
-            </div>
-            <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-white/10 pt-4 text-xs text-white/45">
-              {duration !== null && <span>耗时 <b className="font-semibold text-white/75">{duration}s</b></span>}
-              <span>{task.ruleSet?.name ?? `规则 #${task.ruleSetId}`}</span>
-              <span>任务 #{task.id}</span>
-            </div>
-            {task.status === 'running' && task.progress && (
-              <div className="mt-4 rounded-xl bg-white/[0.06] p-3">
-                <TaskProgressBar progress={task.progress} />
-              </div>
-            )}
+      <section className="run-record" aria-label="本次检测摘要">
+        <div className="run-record__lead">
+          <div className="run-record__topline">
+            <span>检测批次 / {String(task.id).padStart(5, '0')}</span>
+            <StatusBadge status={task.status} />
           </div>
-          <div className="grid grid-cols-3 divide-x divide-border bg-panel">
-            <Stat label="失败" value={task.failCount} tone="danger" />
-            <Stat label="待验收" value={task.verifyCount ?? 0} tone="neutral" />
+          <div className="run-record__finding">
+            <span>{task.failCount > 0 ? '发现待复核问题' : task.status === 'running' ? '正在执行检测' : task.status === 'pending' ? '等待任务启动' : task.status === 'stopped' ? '检测已停止' : task.status === 'failed' ? '任务执行失败' : '检查已完成'}</span>
+            <div><strong className={task.failCount > 0 ? 'has-failures' : ''}>{task.failCount > 0 ? task.failCount : task.passCount}</strong><small>{task.failCount > 0 ? '项失败' : '项通过'}</small></div>
+          </div>
+          {task.status === 'running' && task.progress && (
+            <div className="run-record__progress">
+              <div className="mb-2 flex items-center justify-between gap-3 text-xs text-white/65">
+                <span className="truncate">{task.progress.ruleName || task.progress.phaseName || '正在执行检测'}</span>
+                <span className="shrink-0 font-mono tabular-nums">{task.progress.done}/{task.progress.total}</span>
+              </div>
+              <TaskProgressBar progress={task.progress} />
+            </div>
+          )}
+          <div className="run-record__metadata">
+            <span><Clock3 />{fmtTime(task.startedAt)}</span>
+            {duration !== null && <span>耗时 <b>{duration}s</b></span>}
+            <span>{task.ruleSet?.name ?? `规则 #${task.ruleSetId}`}</span>
+          </div>
+        </div>
+        <div className="run-record__metrics">
+          <div className="run-record__metrics-heading">结果构成</div>
+          <div className="run-record__stats">
+            <Stat label="通过" value={task.passCount} />
+            <Stat label="待验收" value={task.verifyCount ?? 0} />
             <Stat label="跳过" value={task.skipCount ?? 0} tone="muted" />
           </div>
         </div>
-      </Card>
+      </section>
 
       {task.pageSet &&
         (task.pageSet.representatives.length > 0 ||
@@ -392,22 +394,31 @@ export default function TaskDetailPage() {
         />
       ) : (
         <>
-          <div className="sticky top-16 z-10 -mx-1 flex flex-wrap gap-1.5 rounded-2xl border border-border/70 bg-background/85 p-1.5 backdrop-blur-xl lg:top-4">
-            {STATUS_FILTERS.map(({ key, label }) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setStatusFilter(key)}
-                className={`rounded-xl px-3.5 py-2 text-xs font-bold transition-colors ${
-                  statusFilter === key
-                    ? 'bg-foreground text-background'
-                    : 'text-foreground-muted hover:bg-black/[0.045] hover:text-foreground dark:hover:bg-white/[0.07]'
-                }`}
-              >
-                {label} <span className="ml-0.5 tabular-nums opacity-50">{statusCounts(results, key)}</span>
-              </button>
-            ))}
-          </div>
+          <div className="evidence-workspace">
+            <aside className="evidence-index" aria-label="证据筛选">
+              <div className="evidence-index__heading">
+                <span>证据索引</span>
+                <small>{results.filter((result) => !result.hidden).length} 项</small>
+              </div>
+              <nav>
+                {STATUS_FILTERS.map(({ key, label }) => (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={statusFilter === key}
+                    onClick={() => setStatusFilter(key)}
+                    className={`evidence-index__filter ${statusFilter === key ? 'is-active' : ''}`}
+                  >
+                    <span className={`evidence-index__mark evidence-index__mark--${key}`} />
+                    <span>{label}</span>
+                    <b>{statusCounts(results, key)}</b>
+                  </button>
+                ))}
+              </nav>
+              <div className="evidence-index__foot">选择状态以缩小复核范围</div>
+            </aside>
+
+            <div className="evidence-content">
 
           {psShots && (
             <section className="space-y-3">
@@ -512,6 +523,8 @@ export default function TaskDetailPage() {
               </Card>
             </section>
           )}
+            </div>
+          </div>
         </>
       )}
 
