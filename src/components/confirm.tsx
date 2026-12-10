@@ -56,7 +56,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
       {children}
       {pending && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-[#07111f]/65 backdrop-blur-md" onClick={() => settle(false)} />
+          <div className="absolute inset-0 bg-[#17110f]/60 backdrop-blur-md" onClick={() => settle(false)} />
           <div
             role="alertdialog"
             aria-modal="true"

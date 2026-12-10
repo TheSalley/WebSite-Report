@@ -712,21 +712,10 @@ export async function buildReportHtml(data: ReportData): Promise<string> {
   }
   .report-root h1, .report-root h2, .report-root h3 { margin: 0; font-weight: 700; }
 
-  /* 报告抬头：品牌签名与报告标题分栏，保持打印版清晰克制。 */
-  .header { display: grid; grid-template-columns: minmax(125px, .42fr) minmax(0, 1fr); align-items: center; gap: 24px; text-align: left; background: #fff; border: 1px solid #d8e2ed; border-left: 4px solid #1e3a8a; border-radius: 4px; padding: 22px 26px; box-shadow: 0 10px 28px rgba(20, 50, 80, .06); margin-bottom: 24px; }
-  .header__brand { min-width: 0; border-right: 1px solid #d8e2ed; padding-right: 20px; }
-  .header__brand img { display: block; width: 100%; max-width: 150px; height: 48px; margin: 0; object-fit: contain; object-position: left center; }
-  .header__brand-fallback { color: #1e3a8a; font-size: 15px; font-weight: 800; letter-spacing: .04em; }
-  .header__title { min-width: 0; }
-  .header__eyebrow { color: #0369a1; font-size: 10px; font-weight: 800; letter-spacing: .14em; }
-  .header h1 { margin-top: 7px; font-size: 26px; letter-spacing: -.02em; color: #142235; }
-  .header .company { margin-top: 5px; font-size: 12px; color: #526a80; font-weight: 600; }
-  @media screen and (max-width: 640px) {
-    .header { grid-template-columns: 1fr; gap: 14px; padding: 18px; }
-    .header__brand { border-right: 0; border-bottom: 1px solid #d8e2ed; padding: 0 0 12px; }
-    .header__brand img { height: 38px; }
-    .header h1 { font-size: 22px; }
-  }
+  /* 报告抬头（合同式居中标题） */
+  .header { text-align: center; background: #fff; border-radius: 14px; border-top: 4px solid #2563eb; padding: 26px 28px 24px; box-shadow: 0 2px 12px rgba(37,99,235,.06); margin-bottom: 26px; }
+  .header h1 { font-size: 24px; letter-spacing: 3px; color: #1e293b; }
+  .header .company { margin-top: 6px; font-size: 13px; color: #2563eb; font-weight: 600; }
 
   h2.section-title { font-size: 15px; font-weight: 700; color: #1e293b; border-left: 4px solid #2563eb; padding-left: 10px; margin: 26px 0 12px; letter-spacing: .5px; }
 
@@ -828,14 +817,9 @@ export async function buildReportHtml(data: ReportData): Promise<string> {
 <div class="report-root">
 
   <div class="header">
-    <div class="header__brand">
-      ${logoDataUrl ? `<img src="${logoDataUrl}" alt="易海创腾" />` : '<span class="header__brand-fallback">易海创腾</span>'}
-    </div>
-    <div class="header__title">
-      <div class="header__eyebrow">交付质量 / 检测报告</div>
-      <h1>${escapeHtml(settings.reportTitle || '网站检测报告')}</h1>
-      ${settings.companyName ? `<div class="company">${escapeHtml(settings.companyName)}</div>` : ''}
-    </div>
+    ${logoDataUrl ? `<img src="${logoDataUrl}" alt="logo" style="display:block;height:44px;margin:0 auto 10px;object-fit:contain;" />` : ''}
+    <h1>${escapeHtml(settings.reportTitle || '网站检测报告')}</h1>
+    ${settings.companyName ? `<div class="company">${escapeHtml(settings.companyName)}</div>` : ''}
   </div>
   <h2 class="section-title">一、基本信息</h2>
   <table class="contract-table meta-table">

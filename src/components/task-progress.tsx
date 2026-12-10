@@ -60,7 +60,7 @@ export function TaskProgressBar({
           <div className="progress-indeterminate h-full w-1/3 rounded-full bg-primary" />
         ) : (
           <div
-            className="relative h-full rounded-full bg-gradient-to-r from-primary to-cyan-400 dark:to-cyan-200 transition-[width] duration-700 ease-out"
+            className="relative h-full rounded-full bg-gradient-to-r from-primary to-[#ff6c4d] transition-[width] duration-700 ease-out"
             style={{ width: `${percent}%` }}
           >
             {percent > 0 && percent < 100 && <span className="progress-shimmer absolute inset-0 rounded-full" />}

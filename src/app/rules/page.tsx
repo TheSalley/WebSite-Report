@@ -349,9 +349,9 @@ export default function RulesPage() {
   return (
     <div className="space-y-7">
       <PageHeader
-        eyebrow="标准 / 检测规则"
+        eyebrow="Rules / Playbook"
         title="规则"
-        description="用规则分组定义检测范围与报告章节顺序。机器检测、人工验收和功能产物分别呈现，统计口径保持区分。"
+        description="用规则分组定义每次检测的范围。放入分组即启用，移除即停用。分组也是报告章节的排序依据。"
         actions={<Button onClick={() => setCreateOpen(true)}><Plus className="h-4 w-4" /> 新建分组</Button>}
       />
 
@@ -360,53 +360,58 @@ export default function RulesPage() {
       {sets.length === 0 ? (
         <Empty icon={<ListChecks className="h-7 w-7" />} title="还没有规则分组" description="先新建一个分组，再从规则库添加需要的规则。" />
       ) : (
-        <div className="rule-workspace">
-          <aside className="rule-index">
-            <div className="rule-index__heading">
-              <span>检测标准</span>
-              <b>{String(sets.length).padStart(2, '0')}</b>
+        <div className="grid gap-5 md:grid-cols-[240px_minmax(0,1fr)]">
+          <Card className="h-fit overflow-hidden">
+            <div className="border-b border-border px-4 py-3">
+              <div className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-foreground-subtle">Rule sets</div>
             </div>
-            <nav aria-label="规则分组" className="rule-index__list">
-              {sets.map((set, index) => (
+            <nav className="divide-y divide-border/70">
+              {sets.map((set) => (
                 <button
                   key={set.id}
                   type="button"
                   onClick={() => void chooseSet(set)}
-                  aria-current={selectedId === set.id ? 'true' : undefined}
-                  className={`rule-index__item ${selectedId === set.id ? 'is-active' : ''}`}
+                  className={`relative block w-full px-4 py-3.5 text-left transition-colors ${
+                    selectedId === set.id ? 'bg-primary-soft/60' : 'hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
+                  }`}
                 >
-                  <span className="rule-index__number">{String(index + 1).padStart(2, '0')}</span>
-                  <span className="rule-index__copy"><strong>{set.name}</strong><small>{set.isBuiltin ? '系统标准' : '自定义标准'}</small></span>
-                  <span className="rule-index__count">{selectedId === set.id ? rules.length : set.ruleCount ?? 0}</span>
+                  {selectedId === set.id && <span className="absolute inset-y-3 left-0 w-1 rounded-r-full bg-primary" />}
+                  <span className="flex items-center justify-between gap-2">
+                    <span className={`truncate text-sm font-bold ${selectedId === set.id ? 'text-primary-soft-foreground' : ''}`}>{set.name}</span>
+                    <span className="shrink-0 text-[10px] font-bold tabular-nums text-foreground-subtle">{selectedId === set.id ? rules.length : set.ruleCount ?? 0}</span>
+                  </span>
+                  <span className="mt-0.5 block text-[11px] text-foreground-subtle">
+                    条规则{set.isBuiltin ? ' · 默认' : ''}
+                  </span>
                 </button>
               ))}
             </nav>
-            <div className="rule-index__foot">拖动规则项调整检测顺序</div>
-          </aside>
+          </Card>
 
           {selectedSet && (
-            <section className="rule-workbench">
-              <header className="rule-workbench__header">
-                <div className="min-w-0">
-                  <div className="rule-workbench__kicker">
-                    <span>当前标准</span>
-                    <span className="rule-workbench__serial">SET / {String(selectedSet.id).padStart(3, '0')}</span>
-                    {selectedSet.isBuiltin && <span className="rule-workbench__built-in">系统预设</span>}
-                    {dirty && <span className="rule-workbench__dirty">未保存</span>}
-                  </div>
-                  <h2>{form.name || '未命名分组'}</h2>
-                  <p>{form.description || '为本次站点检测定义检查范围、验收项和证据产物。'}</p>
-                  <div className="rule-workbench__facts">
-                    <span><b>{rules.length}</b> 条规则</span>
-                    <span><b>{rules.filter((rule) => rule.enabled).length}</b> 条启用</span>
-                    {form.scanPages && <span>多页面模板检查</span>}
+            <div className="space-y-4">
+              <Card className="overflow-hidden">
+                <div className="hero-card p-5 text-white sm:p-6">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/40">Active rule set</span>
+                        {dirty && <span className="rounded-full bg-warning/20 px-2 py-0.5 text-[10px] font-bold text-warning">未保存</span>}
+                      </div>
+                      <h2 className="display-title mt-3 truncate text-3xl text-white">{form.name || '未命名分组'}</h2>
+                      <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-white/45">
+                        <span className="rounded-full bg-white/10 px-2.5 py-1 font-semibold text-white/75">{rules.length} 条规则</span>
+                        {form.scanPages && <span className="rounded-full bg-white/10 px-2.5 py-1 font-semibold text-white/75">多页面模板检查</span>}
+                      </div>
+                      {form.description && <p className="mt-3 max-w-xl text-sm leading-6 text-white/50">{form.description}</p>}
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" onClick={openGroup} className="inline-flex h-9 items-center rounded-full border border-white/15 bg-white/[0.06] px-3.5 text-xs font-semibold text-white/75 transition-colors hover:border-white/30 hover:bg-white/[0.12]">分组设置</button>
+                      <Button size="sm" onClick={openPicker}><Plus className="h-3.5 w-3.5" /> 添加规则</Button>
+                    </div>
                   </div>
                 </div>
-                <div className="rule-workbench__actions">
-                  <Button variant="outline" size="sm" onClick={openGroup}>分组设置</Button>
-                  <Button size="sm" onClick={openPicker}><Plus className="h-3.5 w-3.5" /> 添加规则</Button>
-                </div>
-              </header>
+              </Card>
 
               <div className="flex flex-wrap items-center gap-2">
                 <div className="relative min-w-0 flex-1 sm:max-w-72">
@@ -451,7 +456,7 @@ export default function RulesPage() {
                   </Card>
                 </div>
               )}
-            </section>
+            </div>
           )}
         </div>
       )}

@@ -5,8 +5,8 @@ import { ConfirmProvider } from "@/components/confirm";
 import { APP_VERSION } from "@/lib/version";
 
 export const metadata: Metadata = {
-  title: "易海创腾 网站交付检测台",
-  description: "使用真实浏览器检查网站交付质量，管理检测规则，并生成可复核的检测报告。",
+  title: "网站合规性检测",
+  description: "自动化网站合规性检测：真实浏览器渲染、规则库与分组、检测与报告导出",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
