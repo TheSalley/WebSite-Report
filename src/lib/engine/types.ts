@@ -43,7 +43,7 @@ export interface PageSnapshot {
   bodyText: string
   /** 是否设置 viewport meta */
   hasViewport: boolean
-  /** 是否存在 Google 翻译插件浮动组件（DOM id: gt_float_wrapper） */
+  /** 是否存在 Google 翻译插件容器（class: gtranslate_wrapper） */
   hasGTranslate: boolean
   /** 页面内检测到的 GA / GTM 标识（脚本 URL、内联片段、dataLayer 数据） */
   analytics: {

@@ -839,7 +839,7 @@ function migrateContractDeliverableKinds(sqlite: DatabaseSync): void {
 }
 
 /**
- * Google 翻译插件属于可机器验证项：以页面是否存在 #gt_float_wrapper 为准。
+ * Google 翻译插件属于可机器验证项：以页面是否存在 .gtranslate_wrapper 为准。
  * 历史数据库中该规则可能被标记为合同文案，这里统一修正为机器检测。
  */
 function migrateGTranslateCheck(sqlite: DatabaseSync): void {

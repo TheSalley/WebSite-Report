@@ -62,22 +62,22 @@ export const contractRules: Record<string, RuleHandler> = {
 
   /** Google 翻译插件（多语言） */
   'contract.gtranslate': async ({ snapshot, page }) => {
-    // 以插件实际注入的浮动容器（id=gt_float_wrapper）为唯一判定依据；
+    // 以插件配置的容器（class=gtranslate_wrapper）为唯一判定依据；
     // 快照未命中时短暂等待，避免插件脚本异步注入导致误判
     let found = snapshot.hasGTranslate
     if (!found && page) {
       found = await page
-        .waitForSelector('#gt_float_wrapper', { state: 'attached', timeout: 2000 })
+        .waitForSelector('.gtranslate_wrapper', { state: 'attached', timeout: 2000 })
         .then(() => true)
         .catch(() => false)
     }
     return {
       status: found ? 'pass' : 'fail',
-      actual: found ? '已发现 #gt_float_wrapper' : '未发现 #gt_float_wrapper',
-      expected: '页面存在 Google 翻译插件容器（id=gt_float_wrapper）',
+      actual: found ? '已发现 .gtranslate_wrapper' : '未发现 .gtranslate_wrapper',
+      expected: '页面存在 Google 翻译插件容器（class=gtranslate_wrapper）',
       description: found
         ? '已安装 Google 翻译插件'
-        : '未检测到 Google 翻译插件：页面中不存在 id 为 gt_float_wrapper 的元素'
+        : '未检测到 Google 翻译插件：页面中不存在 class 为 gtranslate_wrapper 的元素'
     }
   }
 }

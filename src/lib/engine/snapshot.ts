@@ -156,7 +156,7 @@ export async function captureSnapshot(page: Page): Promise<PageSnapshot> {
         allHrefs,
         bodyText: text(document.body),
         hasViewport: !!document.querySelector('meta[name="viewport"]'),
-        hasGTranslate: document.getElementById('gt_float_wrapper') !== null,
+        hasGTranslate: document.querySelector('.gtranslate_wrapper') !== null,
         analytics,
         charset: (document.characterSet || '').toLowerCase()
       }
