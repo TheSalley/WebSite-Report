@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Globe, ListChecks, Settings, Activity, LayoutDashboard, ArrowUpRight } from 'lucide-react'
+import { Globe, ListChecks, Settings, Activity, LayoutDashboard } from 'lucide-react'
 import ThemeToggle from './ThemeToggle'
 
 const navItems = [
@@ -75,15 +75,6 @@ export default function Shell({ children, version }: { children: React.ReactNode
             )
           })}
         </nav>
-
-        <div className="m-4 rounded-2xl bg-foreground p-4 text-background">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-background/55">Local first</span>
-            <ArrowUpRight className="h-3.5 w-3.5 text-primary" />
-          </div>
-          <p className="mt-2 text-sm font-bold leading-5">数据留在本机</p>
-          <p className="mt-1 text-[11px] leading-4 text-background/55">站点、规则与检测记录存入本地 SQLite。</p>
-        </div>
 
         <div className="flex items-center justify-between border-t border-border p-4">
           <ThemeToggle />

@@ -1,0 +1,11 @@
+{
+  "skills": {
+    "cinematic-ui": {
+      "computedHash": "055ad91f5efecfd674368746aa70efd2ed9352764fb645b307c9c33842f323fa",
+      "installMode": "copy",
+      "source": "./cinematic-ui/skills-cinematic-ui-master-d195d7923197185165527c0ac2b1407cb5ebe258",
+      "sourceType": "local"
+    }
+  },
+  "version": 2
+}

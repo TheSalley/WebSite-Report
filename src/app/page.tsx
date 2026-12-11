@@ -2,42 +2,84 @@
 
 import * as React from 'react'
 import Link from 'next/link'
-import { ArrowRight, Activity, Globe, ListChecks, ShieldCheck, Play, Sparkles } from 'lucide-react'
-import { Card, Empty, PageHeader, StatusBadge } from '@/components/ui'
-import { TaskProgressBar } from '@/components/task-progress'
-import type { RuleSet, Site } from '@/lib/types'
-import type { TaskRow } from '@/lib/runs-view'
-import { fmtTime } from '@/lib/runs-view'
-import { displayUrl } from '@/lib/display'
 import { fetchJson, friendlyError } from '@/lib/client-fetch'
+import { displayUrl } from '@/lib/display'
+import { fmtTime, type TaskRow } from '@/lib/runs-view'
+import { overallProgress } from '@/components/task-progress'
+import type { RuleSet, Site } from '@/lib/types'
 
-type TaskListResponse = {
-  items: TaskRow[]
-  total: number
+type OverviewTask = Pick<
+  TaskRow,
+  'id' | 'siteId' | 'status' | 'passCount' | 'warnCount' | 'failCount' | 'skipCount' | 'verifyCount' | 'startedAt' | 'finishedAt' | 'progress'
+> & { site: Site | null }
+
+type OverviewResponse = {
+  sites: Site[]
+  latestBySite: Record<string, OverviewTask>
+  recentRuns: OverviewTask[]
+  totalRuns: number
   running: number
 }
 
+type SiteSignal = {
+  label: string
+  tone: 'attention' | 'running' | 'warning' | 'stopped' | 'complete' | 'empty'
+}
+
+function signalFor(task: OverviewTask | null): SiteSignal {
+  if (!task) return { label: '尚无检测记录', tone: 'empty' }
+  if (task.status === 'pending') return { label: '排队中', tone: 'running' }
+  if (task.status === 'running') return { label: '检测中', tone: 'running' }
+  if (task.status === 'failed') return { label: '任务异常', tone: 'attention' }
+  if (task.failCount > 0) return { label: `${task.failCount} 项失败`, tone: 'attention' }
+  if ((task.verifyCount ?? 0) > 0) return { label: `${task.verifyCount} 项待验收`, tone: 'warning' }
+  if (task.warnCount > 0) return { label: `${task.warnCount} 项提醒`, tone: 'warning' }
+  if (task.status === 'stopped') return { label: '检测已停止', tone: 'stopped' }
+  return { label: '最近检测已完成', tone: 'complete' }
+}
+
+function sitePriority(task: OverviewTask | null): number {
+  if (!task) return 5
+  if (task.status === 'failed' || task.failCount > 0) return 0
+  if (task.status === 'pending' || task.status === 'running') return 1
+  if (task.warnCount > 0 || (task.verifyCount ?? 0) > 0) return 2
+  if (task.status === 'stopped') return 3
+  return 4
+}
+
+function ResultCounts({ task }: { task: OverviewTask | null }) {
+  return (
+    <span className="overview-mobile-counts" aria-hidden="true">
+      <span>{task?.passCount ?? '—'} 通过</span>
+      <span>{task?.warnCount ?? '—'} 提醒</span>
+      <span>{task?.verifyCount ?? '—'} 待验收</span>
+      <span>{task?.failCount ?? '—'} 失败</span>
+    </span>
+  )
+}
+
 export default function OverviewPage() {
-  const [tasks, setTasks] = React.useState<TaskRow[]>([])
   const [sites, setSites] = React.useState<Site[]>([])
-  const [ruleSets, setRuleSets] = React.useState<RuleSet[]>([])
-  const [total, setTotal] = React.useState(0)
+  const [latestBySite, setLatestBySite] = React.useState<Record<string, OverviewTask>>({})
+  const [recentRuns, setRecentRuns] = React.useState<OverviewTask[]>([])
+  const [totalRuns, setTotalRuns] = React.useState(0)
   const [running, setRunning] = React.useState(0)
+  const [ruleSets, setRuleSets] = React.useState<RuleSet[]>([])
   const [loading, setLoading] = React.useState(true)
   const [error, setError] = React.useState('')
 
   const load = React.useCallback(async () => {
     try {
-      const [taskData, siteData, setData] = await Promise.all([
-        fetchJson<TaskListResponse>('/api/tasks?page=1&pageSize=6'),
-        fetchJson<Site[]>('/api/sites'),
+      const [overview, sets] = await Promise.all([
+        fetchJson<OverviewResponse>('/api/overview'),
         fetchJson<RuleSet[]>('/api/rulesets')
       ])
-      setTasks(taskData.items)
-      setTotal(taskData.total)
-      setRunning(taskData.running)
-      setSites(siteData)
-      setRuleSets(setData)
+      setSites(overview.sites)
+      setLatestBySite(overview.latestBySite)
+      setRecentRuns(overview.recentRuns)
+      setTotalRuns(overview.totalRuns)
+      setRunning(overview.running)
+      setRuleSets(sets)
       setError('')
     } catch (e) {
       setError(friendlyError(e))
@@ -47,246 +89,197 @@ export default function OverviewPage() {
   }, [])
 
   React.useEffect(() => {
-    let stopped = false
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const tick = async () => {
-      await load()
-      if (!stopped && running > 0) timer = setTimeout(tick, 4000)
-    }
-    void tick()
-    return () => {
-      stopped = true
-      if (timer) clearTimeout(timer)
-    }
+    void load()
+  }, [load])
+
+  React.useEffect(() => {
+    if (running === 0) return
+    const timer = window.setInterval(() => void load(), 4000)
+    return () => window.clearInterval(timer)
   }, [load, running])
 
-  const ruleCount = ruleSets.reduce((sum, set) => sum + (set.ruleCount ?? 0), 0)
-  const latest = tasks[0]
+  const siteRows = [...sites]
+    .map((site) => ({ site, task: latestBySite[String(site.id)] ?? null }))
+    .sort((left, right) => sitePriority(left.task) - sitePriority(right.task))
+  const needsReview = siteRows.filter(({ task }) => task && (
+    task.status === 'failed' || task.failCount > 0 || task.warnCount > 0 || (task.verifyCount ?? 0) > 0
+  )).length
   const canStart = sites.length > 0 && ruleSets.length > 0
-  const latestFinished = tasks.find((task) => task.status === 'success' || task.status === 'failed' || task.status === 'stopped')
-  const completedChecks = latestFinished ? latestFinished.passCount + latestFinished.failCount : 0
-  const latestPassRate = completedChecks > 0 && latestFinished
-    ? Math.round((latestFinished.passCount / completedChecks) * 100)
-    : null
+  const startHref = sites.length === 0 ? '/sites' : ruleSets.length === 0 ? '/rules' : '/runs'
+  const startLabel = sites.length === 0 ? '添加站点' : ruleSets.length === 0 ? '配置规则' : '开始检测'
+  const ruleCount = ruleSets.reduce((sum, set) => sum + (set.ruleCount ?? 0), 0)
 
   return (
-    <div className="space-y-7">
-      <PageHeader
-        eyebrow="Website Report / Overview"
-        title="把网站交付，检查得更清楚。"
-        description="从站点录入、规则分组到真实浏览器检测与报告输出，一次完成。"
-      />
-
-      {error && <div className="rounded-lg bg-danger-soft px-4 py-3 text-sm text-danger-soft-foreground">{error}</div>}
-
-      <section className="hero-card rounded-[2rem] px-6 py-7 text-white shadow-lg sm:px-9 sm:py-9 lg:px-11 lg:py-11">
-        <div className="grid gap-9 lg:grid-cols-[minmax(0,1.35fr)_minmax(18rem,0.65fr)] lg:items-end">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em] text-white/45">
-              <Sparkles className="h-3.5 w-3.5 text-primary" />
-              Compliance studio
-            </div>
-            <h2 className="display-title mt-5 max-w-3xl text-[2.5rem] text-white sm:text-[3.8rem] lg:text-[4.5rem]">
-              每一次交付，
-              <br />
-              都有据可查<span className="text-primary">。</span>
-            </h2>
-            <p className="mt-5 max-w-xl text-sm leading-6 text-white/55">
-              自动检查 SEO、性能与内容交付项，用统一规则沉淀标准，用清晰报告完成验收。
-            </p>
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <Link
-                href={canStart ? '/runs' : '/sites'}
-                className="inline-flex h-12 items-center gap-2.5 rounded-full bg-primary px-6 text-sm font-bold text-white shadow-lg shadow-primary/25 transition-transform hover:-translate-y-0.5 hover:bg-primary-hover"
-              >
-                <Play className="h-4 w-4 fill-current" />
-                {canStart ? '开始检测' : '先添加站点'}
-              </Link>
-              <Link
-                href="/runs"
-                className="inline-flex h-12 items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-5 text-sm font-semibold text-white/85 backdrop-blur-sm transition-colors hover:border-white/30 hover:bg-white/[0.12]"
-              >
-                查看检测记录
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-              {running > 0 && (
-                <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-2 text-xs font-semibold text-white/80">
-                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-success" />
-                  {running} 个任务运行中
-                </span>
-              )}
-            </div>
+    <div className="overview-page">
+      <header className="overview-header">
+        <div className="overview-titleblock">
+          <div className="overview-kicker">
+            <span className="overview-kicker-mark" aria-hidden="true" />
+            易海创腾 · 网站检测工作台
           </div>
-
-          <div className="relative">
-            <div className="flex items-center justify-between border-b border-white/10 pb-3 text-[10px] font-extrabold uppercase tracking-[0.16em] text-white/40">
-              <span>Latest snapshot</span>
-              <span className="film-mark h-2 w-14 opacity-30" aria-hidden />
-            </div>
-            <div className="mt-7 flex items-end justify-between gap-4">
-              <div>
-                <div className="text-[11px] font-semibold text-white/45">最近一次通过率</div>
-                <div className="mt-1 flex items-baseline gap-1">
-                  <span className="stage-number text-6xl text-white">{latestPassRate ?? '—'}</span>
-                  <span className="text-lg font-bold text-primary">%</span>
-                </div>
-              </div>
-              <div className="mb-1 text-right text-xs leading-5 text-white/45">
-                {latestFinished ? (
-                  <>
-                    <div>{latestFinished.site?.name ?? `站点 #${latestFinished.siteId}`}</div>
-                    <div className="tabular-nums">{fmtTime(latestFinished.startedAt)}</div>
-                  </>
-                ) : (
-                  <div>还没有完成记录</div>
-                )}
-              </div>
-            </div>
-            <div className="mt-6 grid grid-cols-3 divide-x divide-white/10 border-t border-white/10 pt-4">
-              <div>
-                <div className="text-[10px] text-white/35">站点</div>
-                <div className="mt-1 text-lg font-bold tabular-nums">{loading ? '—' : sites.length}</div>
-              </div>
-              <div className="pl-4">
-                <div className="text-[10px] text-white/35">记录</div>
-                <div className="mt-1 text-lg font-bold tabular-nums">{loading ? '—' : total}</div>
-              </div>
-              <div className="pl-4">
-                <div className="text-[10px] text-white/35">规则</div>
-                <div className="mt-1 text-lg font-bold tabular-nums">{loading ? '—' : ruleCount}</div>
-              </div>
-            </div>
-          </div>
+          <h1>站点全景</h1>
+          <p>每个站点最近一次检测集中呈现，先处理失败与待验收项。</p>
         </div>
-      </section>
-
-      {!loading && (sites.length === 0 || ruleSets.length === 0) && (
-        <Card className="border-primary/20 bg-primary-soft/30 p-5">
-          <div className="flex flex-wrap items-center gap-4">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-white">
-              <Sparkles className="h-5 w-5" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <h2 className="text-sm font-extrabold">准备开始第一次检测</h2>
-              <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-foreground-muted">
-                {sites.length === 0 && (
-                  <span>先添加检测站点。<Link className="ml-1 font-bold text-primary hover:underline" href="/sites">去添加</Link></span>
-                )}
-                {ruleSets.length === 0 && (
-                  <span>再配置检测规则。<Link className="ml-1 font-bold text-primary hover:underline" href="/rules">去配置</Link></span>
-                )}
-              </div>
-            </div>
+        <div className="overview-header-actions">
+          <div className="overview-readout" aria-label="工作台状态">
+            <span><strong>{loading ? '—' : sites.length}</strong> 个站点</span>
+            <span><strong>{loading ? '—' : needsReview}</strong> 需复核</span>
+            <span><strong>{loading ? '—' : running}</strong> 运行中</span>
           </div>
-        </Card>
+          <Link className="overview-run-button" href={startHref}>
+            {startLabel}<span aria-hidden="true">→</span>
+          </Link>
+        </div>
+      </header>
+
+      {error && <div className="overview-error" role="alert">{error}</div>}
+
+      {!loading && !canStart && (
+        <section className="overview-setup" aria-label="开始前的设置">
+          <div>
+            <p className="overview-setup-title">{sites.length === 0 ? '先登记要检测的站点' : '先配置检测规则'}</p>
+            <p className="overview-setup-copy">
+              {sites.length === 0 ? '添加站点后，首页会汇总每个站点最近一次检测状态。' : '规则组决定检测范围，配置完成后即可开始检测。'}
+            </p>
+          </div>
+          <Link href={startHref}>{sites.length === 0 ? '前往站点管理' : '前往规则设置'}<span aria-hidden="true">→</span></Link>
+        </section>
       )}
 
-      <section className="grid gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(18rem,0.45fr)]">
-        <div className="space-y-3">
-          <div className="flex items-end justify-between gap-3">
+      <div className="overview-layout">
+        <section className="overview-panorama" aria-labelledby="overview-sites-title">
+          <header className="overview-panorama-header">
             <div>
-              <div className="eyebrow mb-2">Recent runs</div>
-              <h2 className="text-xl font-extrabold tracking-tight">最近检测</h2>
+              <p className="overview-section-kicker">MONITORING FIELD</p>
+              <h2 id="overview-sites-title">监测站点</h2>
             </div>
-            <Link href="/runs" className="inline-flex items-center gap-1 text-xs font-bold text-foreground-muted transition-colors hover:text-primary">
-              查看全部 <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
+            <div className="overview-panorama-meta">
+              <span>{loading ? '读取站点…' : `${sites.length} 个目标`}</span>
+              <span className="overview-legend"><i aria-hidden="true" />异常优先</span>
+            </div>
+          </header>
 
-          {loading ? (
-            <Card className="p-8 text-center text-sm text-foreground-subtle">加载中…</Card>
-          ) : tasks.length === 0 ? (
-            <Empty
-              icon={<ShieldCheck className="h-7 w-7" />}
-              title="还没有检测记录"
-              description="添加站点并选择规则后，从检测页开始第一次检测。"
-            />
-          ) : (
-            <Card className="divide-y divide-border overflow-hidden">
-              {tasks.map((task) => {
-                const taskChecks = task.passCount + task.failCount
-                const rate = taskChecks > 0 ? Math.round((task.passCount / taskChecks) * 100) : null
+          <div className="overview-table" role="table" aria-label="各站点最近一次检测状态">
+            <div className="overview-column-head" role="row">
+              <span role="columnheader">检测目标</span>
+              <span role="columnheader">最近状态</span>
+              <span role="columnheader">通过</span>
+              <span role="columnheader">提醒</span>
+              <span role="columnheader">待验收</span>
+              <span role="columnheader">失败</span>
+              <span role="columnheader">最近运行</span>
+              <span role="columnheader" aria-label="打开记录" />
+            </div>
+            <div role="rowgroup">
+              {loading ? Array.from({ length: 5 }, (_, index) => (
+                <div className="overview-site-skeleton" key={index} aria-hidden="true">
+                  <span /><span /><span /><span />
+                </div>
+              )) : siteRows.length === 0 ? (
+                <div className="overview-empty">
+                  <span className="overview-empty-mark" aria-hidden="true">＋</span>
+                  <div>
+                    <h3>还没有监测站点</h3>
+                    <p>添加站点后，最近一次检测会出现在这张全景表中。</p>
+                  </div>
+                  <Link href="/sites">添加站点<span aria-hidden="true">→</span></Link>
+                </div>
+              ) : siteRows.map(({ site, task }) => {
+                const signal = signalFor(task)
+                const href = task ? `/runs/${task.id}` : '/sites'
+                const latestTime = task ? fmtTime(task.finishedAt ?? task.startedAt) : '—'
                 return (
                   <Link
-                    key={task.id}
-                    href={`/runs/${task.id}`}
-                    className="group grid gap-3 px-5 py-4 transition-colors hover:bg-primary-soft/25 sm:grid-cols-[minmax(0,1fr)_5.5rem_auto] sm:items-center"
+                    key={site.id}
+                    role="row"
+                    href={href}
+                    className={`overview-site-row overview-site-row--${signal.tone}`}
+                    aria-label={`${site.name}，${signal.label}，${task ? `${task.passCount} 项通过，${task.warnCount} 项提醒，${task.verifyCount ?? 0} 项待验收，${task.failCount} 项失败` : '暂无检测记录'}`}
                   >
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="truncate text-[15px] font-bold">{task.site?.name ?? `站点 #${task.siteId}`}</span>
-                        <StatusBadge status={task.status} />
-                      </div>
-                      <div className="mt-1 truncate text-xs text-foreground-subtle">{displayUrl(task.site?.url ?? '')}</div>
-                    </div>
-                    <div className="flex items-center gap-3 text-xs text-foreground-muted sm:block sm:text-right">
-                      <span className={rate !== null && rate >= 80 ? 'text-success' : 'text-foreground'}>
-                        {rate !== null ? `${rate}%` : '—'}
+                    <span className="overview-site-main" role="cell">
+                      <span className={`overview-site-mark overview-site-mark--${signal.tone}`} aria-hidden="true"><i /></span>
+                      <span className="overview-site-copy">
+                        <span className="overview-site-name">{site.name}</span>
+                        <span className="overview-site-url">{displayUrl(site.url)}</span>
+                        <ResultCounts task={task} />
                       </span>
-                      <span className="text-foreground-subtle sm:mt-0.5 sm:block">
-                        {task.passCount} 通过 / {task.failCount} 失败
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2 text-xs tabular-nums text-foreground-subtle sm:justify-end">
-                      <span>{fmtTime(task.startedAt)}</span>
-                      <ArrowRight className="h-4 w-4 text-border-strong transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
-                    </div>
+                    </span>
+                    <span className={`overview-site-state overview-signal--${signal.tone}`} role="cell">
+                      <i aria-hidden="true" />{signal.label}
+                    </span>
+                    <span className="overview-count" role="cell" aria-label="通过">{task?.passCount ?? '—'}</span>
+                    <span className="overview-count" role="cell" aria-label="提醒">{task?.warnCount ?? '—'}</span>
+                    <span className="overview-count" role="cell" aria-label="待验收">{task?.verifyCount ?? '—'}</span>
+                    <span className={`overview-count ${task && task.failCount > 0 ? 'overview-count--fail' : ''}`} role="cell" aria-label="失败">{task?.failCount ?? '—'}</span>
+                    <span className="overview-site-time" role="cell">{latestTime}</span>
+                    <span className="overview-site-open" role="cell" aria-hidden="true">↗</span>
                   </Link>
                 )
               })}
-            </Card>
+            </div>
+          </div>
+
+          <footer className="overview-panorama-footer">
+            <span>{loading ? '—' : `${totalRuns.toLocaleString('zh-CN')} 条检测记录 · ${ruleCount.toLocaleString('zh-CN')} 条规则`}</span>
+            <Link href="/sites">站点管理<span aria-hidden="true">→</span></Link>
+          </footer>
+        </section>
+
+        <aside className="overview-recent" aria-labelledby="overview-recent-title">
+          <header className="overview-recent-header">
+            <div>
+              <p className="overview-section-kicker">LATEST ACTIVITY</p>
+              <h2 id="overview-recent-title">最近检测</h2>
+            </div>
+            <Link href="/runs" aria-label="查看全部检测记录">全部<span aria-hidden="true">→</span></Link>
+          </header>
+
+          {loading ? (
+            <div className="overview-recent-skeleton" aria-hidden="true"><span /><span /><span /><span /></div>
+          ) : recentRuns.length === 0 ? (
+            <div className="overview-recent-empty">
+              <p>这里会显示最近的检测动态。</p>
+              <Link href={startHref}>{startLabel}<span aria-hidden="true">→</span></Link>
+            </div>
+          ) : (
+            <ol className="overview-timeline">
+              {recentRuns.map((task) => {
+                const signal = signalFor(task)
+                const progress = task.progress ? overallProgress(task.progress) : 0
+                const siteName = task.site?.name ?? `站点 #${task.siteId}`
+                return (
+                  <li className="overview-event" key={task.id}>
+                    <Link href={`/runs/${task.id}`} className="overview-event-link">
+                      <span className={`overview-event-mark overview-event-mark--${signal.tone}`} aria-hidden="true" />
+                      <span className="overview-event-content">
+                        <span className="overview-event-topline">
+                          <span className="overview-event-site">{siteName}</span>
+                          <span className={`overview-event-state overview-signal--${signal.tone}`}>{signal.label}</span>
+                        </span>
+                        <span className="overview-event-time">{fmtTime(task.startedAt)}</span>
+                        <span className="overview-event-counts">
+                          {task.passCount} 通过 · {task.warnCount} 提醒 · {task.verifyCount ?? 0} 待验收 · {task.failCount} 失败
+                        </span>
+                        {(task.status === 'running' || task.status === 'pending') && task.progress && (
+                          <span className="overview-progress-wrap">
+                            <span className="overview-progress-label">
+                              <span>{task.progress.queued ? '排队中' : task.progress.phaseName ?? '检测中'}</span>
+                              <span>{task.progress.queued || task.progress.total === 0 ? '准备中' : `${progress}%`}</span>
+                            </span>
+                            <span className="overview-progress-track" role="progressbar" aria-label={`${siteName} 检测进度`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={task.progress.queued || task.progress.total === 0 ? undefined : progress}>
+                              <span style={{ width: `${progress}%` }} />
+                            </span>
+                          </span>
+                        )}
+                      </span>
+                    </Link>
+                  </li>
+                )
+              })}
+            </ol>
           )}
-        </div>
-
-        <aside className="space-y-3">
-          <div>
-            <div className="eyebrow mb-2">Shortcuts</div>
-            <h2 className="text-xl font-extrabold tracking-tight">快速入口</h2>
-          </div>
-          <div className="grid grid-cols-2 gap-3 xl:grid-cols-1">
-            {[
-              { label: '站点管理', note: '录入与维护', value: sites.length, icon: Globe, href: '/sites' },
-              { label: '检测任务', note: '执行与查看', value: total, icon: Activity, href: '/runs' },
-              { label: '规则分组', note: '定义检测范围', value: ruleSets.length, icon: ListChecks, href: '/rules' }
-            ].map((item) => {
-              const Icon = item.icon
-              return (
-                <Link
-                  key={item.label}
-                  href={item.href}
-                  className="panel group flex items-center gap-3 rounded-2xl px-4 py-3.5 transition-all hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-md"
-                >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
-                    <Icon className="h-[18px] w-[18px]" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-bold">{item.label}</span>
-                    <span className="mt-0.5 block text-[11px] text-foreground-subtle">{item.note}</span>
-                  </span>
-                  <span className="text-lg font-extrabold tabular-nums text-foreground-subtle group-hover:text-primary">{loading ? '—' : item.value}</span>
-                </Link>
-              )
-            })}
-          </div>
-          <div className="rounded-2xl bg-foreground p-5 text-background">
-            <div className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-background/40">Tip</div>
-            <p className="mt-3 text-sm font-bold leading-6">先在「规则」中确认分组，再开始检测，报告口径会更稳定。</p>
-            <Link href="/rules" className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-primary">
-              查看规则 <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
         </aside>
-      </section>
-
-      {latest?.status === 'running' && latest.progress && (
-        <Link href={`/runs/${latest.id}`} className="hero-card block rounded-2xl px-5 py-4 text-white transition-transform hover:-translate-y-0.5">
-          <div className="mb-2.5 flex items-center justify-between gap-4">
-            <span className="text-sm font-bold">正在检测 {latest.site?.name ?? `站点 #${latest.siteId}`}</span>
-            <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/40">Live</span>
-          </div>
-          <TaskProgressBar progress={latest.progress} />
-        </Link>
-      )}
+      </div>
     </div>
   )
 }

@@ -361,6 +361,22 @@ export async function listTasksRaw(limit = 100): Promise<TaskRow[]> {
     .all(limit) as unknown as TaskRow[]
 }
 
+/** 每个站点最近创建的一条任务，用于首页全景概览 */
+export async function listLatestTasksBySite(): Promise<TaskRow[]> {
+  return getDb()
+    .prepare(`
+      SELECT task.*
+      FROM tasks AS task
+      INNER JOIN (
+        SELECT siteId, MAX(id) AS latestTaskId
+        FROM tasks
+        GROUP BY siteId
+      ) AS latest ON latest.latestTaskId = task.id
+      ORDER BY task.id DESC
+    `)
+    .all() as unknown as TaskRow[]
+}
+
 /** 分页查询任务（按 id 倒序） */
 export async function listTasksPage(
   page: number,
