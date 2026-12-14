@@ -347,7 +347,7 @@ export default function RulesPage() {
   if (loading) return <div className="flex justify-center py-24"><Spinner /></div>
 
   return (
-    <div className="space-y-7">
+    <div className="app-page app-page--rules space-y-7">
       <PageHeader
         eyebrow="Rules / Playbook"
         title="规则"
@@ -360,7 +360,7 @@ export default function RulesPage() {
       {sets.length === 0 ? (
         <Empty icon={<ListChecks className="h-7 w-7" />} title="还没有规则分组" description="先新建一个分组，再从规则库添加需要的规则。" />
       ) : (
-        <div className="grid gap-5 md:grid-cols-[240px_minmax(0,1fr)]">
+        <div className="rules-editor-layout grid gap-5 md:grid-cols-[240px_minmax(0,1fr)]">
           <Card className="h-fit overflow-hidden">
             <div className="border-b border-border px-4 py-3">
               <div className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-foreground-subtle">Rule sets</div>

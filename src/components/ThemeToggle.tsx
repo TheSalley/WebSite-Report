@@ -19,7 +19,7 @@ export default function ThemeToggle() {
       onClick={() => setTheme(next[theme])}
       title={`主题：${label}（点击切换）`}
       aria-label={`当前${label}模式，点击切换主题`}
-      className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border text-foreground-muted transition-colors hover:border-border-strong hover:bg-black/[0.04] hover:text-foreground dark:hover:bg-white/[0.06]"
+      className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border-strong/75 text-foreground-muted transition-colors hover:border-primary/45 hover:bg-primary-soft/50 hover:text-primary"
     >
       <Icon className="h-4 w-4" />
     </button>

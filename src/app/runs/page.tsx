@@ -128,7 +128,7 @@ export default function RunsPage() {
   const canStart = sites.length > 0 && ruleSets.length > 0
 
   return (
-    <div className="space-y-7">
+    <div className="app-page app-page--runs space-y-7">
       <PageHeader
         eyebrow="Runs / Detection"
         title="检测"
@@ -155,7 +155,7 @@ export default function RunsPage() {
         </Card>
       )}
 
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <section className="runs-overview-stats grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="hero-card rounded-2xl px-5 py-4 text-white">
           <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.16em] text-white/40">
             <span>Live queue</span>
@@ -189,8 +189,8 @@ export default function RunsPage() {
         </div>
       </section>
 
-      <section className="space-y-3">
-        <div className="flex items-end justify-between gap-3">
+      <section className="run-history-section space-y-3">
+        <div className="section-index-heading flex items-end justify-between gap-3">
           <div>
             <div className="eyebrow mb-2">History</div>
             <h2 className="text-xl font-extrabold tracking-tight">检测记录</h2>
@@ -207,7 +207,7 @@ export default function RunsPage() {
             description={canStart ? '点击「开始检测」选择站点和规则。' : '先添加站点并配置规则。'}
           />
         ) : (
-          <Card className="divide-y divide-border overflow-hidden">
+          <Card className="run-history-list divide-y divide-border overflow-hidden">
             {tasks.map((task) => {
               return (
                 <div key={task.id} className="group grid gap-3 px-5 py-4 transition-colors hover:bg-primary-soft/25 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">

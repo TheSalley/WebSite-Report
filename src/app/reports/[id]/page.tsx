@@ -14,11 +14,11 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
   }
 
   return (
-    <div className="mx-auto max-w-4xl">
-      <div className="no-print mb-5 flex flex-wrap items-center justify-between gap-3">
+    <div className="app-page app-page--report-preview mx-auto max-w-4xl">
+      <div className="report-preview-heading no-print mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="eyebrow mb-1.5">Report preview</div>
-          <h1 className="text-xl font-extrabold tracking-tight">报告 # {id}</h1>
+          <h1 className="display-title">报告 # {id}</h1>
         </div>
         {!error && (
         <div className="flex gap-2">

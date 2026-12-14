@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import Link from 'next/link'
+import { Activity, ArrowUpRight, CircleAlert, Clock3, Globe, ListChecks } from 'lucide-react'
 import { fetchJson, friendlyError } from '@/lib/client-fetch'
 import { displayUrl } from '@/lib/display'
 import { fmtTime, type TaskRow } from '@/lib/runs-view'
@@ -110,39 +111,55 @@ export default function OverviewPage() {
   const ruleCount = ruleSets.reduce((sum, set) => sum + (set.ruleCount ?? 0), 0)
 
   return (
-    <div className="overview-page">
-      <header className="overview-header">
-        <div className="overview-titleblock">
-          <div className="overview-kicker">
-            <span className="overview-kicker-mark" aria-hidden="true" />
-            易海创腾 · 网站检测工作台
-          </div>
-          <h1>站点全景</h1>
-          <p>每个站点最近一次检测集中呈现，先处理失败与待验收项。</p>
+    <div className="app-page app-page--overview overview-page">
+      <header className="overview-intro" aria-labelledby="overview-title">
+        <div className="overview-intro-copy">
+          <div className="overview-kicker"><span className="overview-kicker-mark" aria-hidden="true" />网站质量工作台</div>
+          <h1 id="overview-title">让每个站点，<span>一目了然。</span></h1>
+          <p>在同一处查看站点状态、检测进度与需要处理的问题。</p>
         </div>
-        <div className="overview-header-actions">
-          <div className="overview-readout" aria-label="工作台状态">
-            <span><strong>{loading ? '—' : sites.length}</strong> 个站点</span>
-            <span><strong>{loading ? '—' : needsReview}</strong> 需复核</span>
-            <span><strong>{loading ? '—' : running}</strong> 运行中</span>
-          </div>
+        <div className="overview-intro-actions">
+          <span className="overview-live-pill"><i aria-hidden="true" />{loading ? '正在同步状态' : running > 0 ? `${running} 项检测运行中` : '工作台已就绪'}</span>
           <Link className="overview-run-button" href={startHref}>
-            {startLabel}<span aria-hidden="true">→</span>
+            {startLabel}<ArrowUpRight aria-hidden="true" />
           </Link>
         </div>
       </header>
+
+      <section className="overview-readout" aria-label="工作台关键数据">
+        <div className="overview-metric overview-metric--focus">
+          <span><CircleAlert aria-hidden="true" />需要关注</span>
+          <strong>{loading ? '—' : needsReview.toLocaleString('zh-CN')}</strong>
+          <small>{needsReview > 0 ? '个站点有提醒或失败项' : '当前没有待处理站点'}</small>
+        </div>
+        <div className="overview-metric overview-metric--sites">
+          <span><Globe aria-hidden="true" />监测站点</span>
+          <strong>{loading ? '—' : sites.length.toLocaleString('zh-CN')}</strong>
+          <small>已登记目标</small>
+        </div>
+        <div className="overview-metric overview-metric--runs">
+          <span><Activity aria-hidden="true" />检测记录</span>
+          <strong>{loading ? '—' : totalRuns.toLocaleString('zh-CN')}</strong>
+          <small>累计运行次数</small>
+        </div>
+        <div className="overview-metric overview-metric--rules">
+          <span><ListChecks aria-hidden="true" />启用规则</span>
+          <strong>{loading ? '—' : ruleCount.toLocaleString('zh-CN')}</strong>
+          <small>{ruleSets.length} 个规则分组</small>
+        </div>
+      </section>
 
       {error && <div className="overview-error" role="alert">{error}</div>}
 
       {!loading && !canStart && (
         <section className="overview-setup" aria-label="开始前的设置">
           <div>
-            <p className="overview-setup-title">{sites.length === 0 ? '先登记要检测的站点' : '先配置检测规则'}</p>
+            <p className="overview-setup-title">{sites.length === 0 ? '先添加要检测的站点' : '先配置检测规则'}</p>
             <p className="overview-setup-copy">
-              {sites.length === 0 ? '添加站点后，首页会汇总每个站点最近一次检测状态。' : '规则组决定检测范围，配置完成后即可开始检测。'}
+              {sites.length === 0 ? '登记站点后，工作台会显示每个站点最近一次检测状态。' : '规则组定义检测范围，完成后即可开始检测。'}
             </p>
           </div>
-          <Link href={startHref}>{sites.length === 0 ? '前往站点管理' : '前往规则设置'}<span aria-hidden="true">→</span></Link>
+          <Link href={startHref}>{sites.length === 0 ? '管理站点' : '配置规则'}<ArrowUpRight aria-hidden="true" /></Link>
         </section>
       )}
 
@@ -150,11 +167,11 @@ export default function OverviewPage() {
         <section className="overview-panorama" aria-labelledby="overview-sites-title">
           <header className="overview-panorama-header">
             <div>
-              <p className="overview-section-kicker">MONITORING FIELD</p>
+              <p className="overview-section-kicker">MONITORING</p>
               <h2 id="overview-sites-title">监测站点</h2>
             </div>
             <div className="overview-panorama-meta">
-              <span>{loading ? '读取站点…' : `${sites.length} 个目标`}</span>
+              <span>{loading ? '正在读取…' : `${sites.length} 个目标`}</span>
               <span className="overview-legend"><i aria-hidden="true" />异常优先</span>
             </div>
           </header>
@@ -180,9 +197,9 @@ export default function OverviewPage() {
                   <span className="overview-empty-mark" aria-hidden="true">＋</span>
                   <div>
                     <h3>还没有监测站点</h3>
-                    <p>添加站点后，最近一次检测会出现在这张全景表中。</p>
+                    <p>添加站点后，最近一次检测状态会显示在这里。</p>
                   </div>
-                  <Link href="/sites">添加站点<span aria-hidden="true">→</span></Link>
+                  <Link href="/sites">添加站点<ArrowUpRight aria-hidden="true" /></Link>
                 </div>
               ) : siteRows.map(({ site, task }) => {
                 const signal = signalFor(task)
@@ -204,15 +221,13 @@ export default function OverviewPage() {
                         <ResultCounts task={task} />
                       </span>
                     </span>
-                    <span className={`overview-site-state overview-signal--${signal.tone}`} role="cell">
-                      <i aria-hidden="true" />{signal.label}
-                    </span>
+                    <span className={`overview-site-state overview-signal--${signal.tone}`} role="cell"><i aria-hidden="true" />{signal.label}</span>
                     <span className="overview-count" role="cell" aria-label="通过">{task?.passCount ?? '—'}</span>
                     <span className="overview-count" role="cell" aria-label="提醒">{task?.warnCount ?? '—'}</span>
                     <span className="overview-count" role="cell" aria-label="待验收">{task?.verifyCount ?? '—'}</span>
                     <span className={`overview-count ${task && task.failCount > 0 ? 'overview-count--fail' : ''}`} role="cell" aria-label="失败">{task?.failCount ?? '—'}</span>
                     <span className="overview-site-time" role="cell">{latestTime}</span>
-                    <span className="overview-site-open" role="cell" aria-hidden="true">↗</span>
+                    <span className="overview-site-open" role="cell" aria-hidden="true"><ArrowUpRight /></span>
                   </Link>
                 )
               })}
@@ -221,7 +236,7 @@ export default function OverviewPage() {
 
           <footer className="overview-panorama-footer">
             <span>{loading ? '—' : `${totalRuns.toLocaleString('zh-CN')} 条检测记录 · ${ruleCount.toLocaleString('zh-CN')} 条规则`}</span>
-            <Link href="/sites">站点管理<span aria-hidden="true">→</span></Link>
+            <Link href="/sites">站点管理<ArrowUpRight aria-hidden="true" /></Link>
           </footer>
         </section>
 
@@ -231,15 +246,16 @@ export default function OverviewPage() {
               <p className="overview-section-kicker">LATEST ACTIVITY</p>
               <h2 id="overview-recent-title">最近检测</h2>
             </div>
-            <Link href="/runs" aria-label="查看全部检测记录">全部<span aria-hidden="true">→</span></Link>
+            <Link href="/runs" aria-label="查看全部检测记录">全部<ArrowUpRight aria-hidden="true" /></Link>
           </header>
 
           {loading ? (
             <div className="overview-recent-skeleton" aria-hidden="true"><span /><span /><span /><span /></div>
           ) : recentRuns.length === 0 ? (
             <div className="overview-recent-empty">
+              <Clock3 aria-hidden="true" />
               <p>这里会显示最近的检测动态。</p>
-              <Link href={startHref}>{startLabel}<span aria-hidden="true">→</span></Link>
+              <Link href={startHref}>{startLabel}<ArrowUpRight aria-hidden="true" /></Link>
             </div>
           ) : (
             <ol className="overview-timeline">
@@ -257,9 +273,7 @@ export default function OverviewPage() {
                           <span className={`overview-event-state overview-signal--${signal.tone}`}>{signal.label}</span>
                         </span>
                         <span className="overview-event-time">{fmtTime(task.startedAt)}</span>
-                        <span className="overview-event-counts">
-                          {task.passCount} 通过 · {task.warnCount} 提醒 · {task.verifyCount ?? 0} 待验收 · {task.failCount} 失败
-                        </span>
+                        <span className="overview-event-counts">{task.passCount} 通过 · {task.warnCount} 提醒 · {task.verifyCount ?? 0} 待验收 · {task.failCount} 失败</span>
                         {(task.status === 'running' || task.status === 'pending') && task.progress && (
                           <span className="overview-progress-wrap">
                             <span className="overview-progress-label">

@@ -52,7 +52,7 @@ export default function ReportSettingsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-7">
+    <div className="app-page app-page--report-settings mx-auto max-w-3xl space-y-7">
       <PageHeader
         eyebrow="Reports / Settings"
         title="报告设置"

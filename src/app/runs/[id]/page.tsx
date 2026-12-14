@@ -247,8 +247,8 @@ export default function TaskDetailPage() {
   if (!task) return null
 
   return (
-    <div className="space-y-7">
-      <div>
+    <div className="app-page app-page--run-detail space-y-7">
+      <div className="run-detail-heading">
         <Link href="/runs" className="mb-4 inline-flex items-center gap-1.5 text-sm text-foreground-muted hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> 返回检测
         </Link>
@@ -280,7 +280,7 @@ export default function TaskDetailPage() {
 
       {error && <div className="rounded-lg bg-danger-soft px-4 py-3 text-sm text-danger-soft-foreground">{error}</div>}
 
-      <Card className="overflow-hidden">
+      <Card className="run-summary-card overflow-hidden">
         <div className="grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
           <div className="hero-card p-5 text-white sm:p-6">
             <div className="flex items-center justify-between">
@@ -392,7 +392,7 @@ export default function TaskDetailPage() {
         />
       ) : (
         <>
-          <div className="sticky top-16 z-10 -mx-1 flex flex-wrap gap-1.5 rounded-2xl border border-border/70 bg-background/85 p-1.5 backdrop-blur-xl lg:top-4">
+          <div className="run-results-filters sticky top-16 z-10 -mx-1 flex flex-wrap gap-1.5 rounded-2xl border border-border/70 bg-background/85 p-1.5 backdrop-blur-xl lg:top-4">
             {STATUS_FILTERS.map(({ key, label }) => (
               <button
                 key={key}

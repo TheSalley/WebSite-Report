@@ -133,7 +133,7 @@ export default function SitesPage() {
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
 
   return (
-    <div className="space-y-7">
+    <div className="app-page app-page--sites space-y-7">
       <PageHeader
         eyebrow="Sites / Inventory"
         title="站点"
@@ -163,16 +163,16 @@ export default function SitesPage() {
         />
       ) : (
         <div className="space-y-3">
-          <div className="flex items-end justify-between gap-3">
+          <div className="section-index-heading flex items-end justify-between gap-3">
             <div>
               <div className="eyebrow mb-2">Inventory</div>
               <h2 className="text-xl font-extrabold tracking-tight">站点清单</h2>
             </div>
             <span className="text-xs text-foreground-subtle">共 {total} 个站点</span>
           </div>
-          <Card className="divide-y divide-border overflow-hidden">
+          <Card className="site-inventory-list divide-y divide-border overflow-hidden">
             {sites.map((site) => (
-              <div key={site.id} className="group grid gap-3 px-5 py-4 transition-colors hover:bg-primary-soft/20 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto] sm:items-center">
+              <div key={site.id} className="site-inventory-row group grid gap-3 px-5 py-4 transition-colors hover:bg-primary-soft/20 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto] sm:items-center">
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-foreground text-[13px] font-extrabold uppercase text-background">
                     {site.name.slice(0, 1)}

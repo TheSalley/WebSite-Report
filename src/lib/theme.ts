@@ -33,7 +33,7 @@ export function useTheme() {
         meta.name = 'theme-color'
         document.head.appendChild(meta)
       }
-      meta.content = actual === 'dark' ? '#12100f' : '#f5f1eb'
+      meta.content = actual === 'dark' ? '#201D1B' : '#EEECE8'
     }
     apply()
     window.localStorage.setItem(THEME_KEY, theme)
