@@ -14,9 +14,9 @@ function getSystemTheme(): 'light' | 'dark' {
 /** 主题管理：light / dark / auto，遵循设计令牌规范（theme-switching.md） */
 export function useTheme() {
   const [theme, setThemeState] = React.useState<Theme>(() => {
-    if (typeof window === 'undefined') return 'auto'
+    if (typeof window === 'undefined') return 'dark'
     const stored = window.localStorage.getItem(THEME_KEY) as Theme | null
-    return stored && ['light', 'dark', 'auto'].includes(stored) ? stored : 'auto'
+    return stored && ['light', 'dark', 'auto'].includes(stored) ? stored : 'dark'
   })
 
   const [resolved, setResolved] = React.useState<'light' | 'dark'>('light')
@@ -33,7 +33,7 @@ export function useTheme() {
         meta.name = 'theme-color'
         document.head.appendChild(meta)
       }
-      meta.content = actual === 'dark' ? '#201D1B' : '#EEECE8'
+      meta.content = actual === 'dark' ? '#0f0b08' : '#f3e8d8'
     }
     apply()
     window.localStorage.setItem(THEME_KEY, theme)

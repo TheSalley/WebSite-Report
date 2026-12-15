@@ -62,6 +62,7 @@ export default function Shell({ children, version }: { children: React.ReactNode
 
           <div className="app-header-actions">
             <Link href="/runs" className="app-launch-link">打开检测台 <span aria-hidden="true">↗</span></Link>
+            <a className="app-sample-link" href="/puffle.html" target="_blank" rel="noreferrer">PUFFLE 样板</a>
             <ThemeToggle />
           </div>
         </div>

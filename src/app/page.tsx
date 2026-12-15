@@ -48,6 +48,15 @@ function sitePriority(task: OverviewTask | null): number {
   return 4
 }
 
+/** 0–100 质量分：通过 1、提醒 .6、待验收 .5、失败 0。 */
+function scoreFor(task: OverviewTask | null): number | null {
+  if (!task) return null
+  const total = task.passCount + task.warnCount + (task.verifyCount ?? 0) + task.failCount
+  if (total === 0) return null
+  const raw = task.passCount + task.warnCount * 0.6 + (task.verifyCount ?? 0) * 0.5
+  return Math.round((raw / total) * 100)
+}
+
 function ResultCounts({ task }: { task: OverviewTask | null }) {
   return (
     <span className="overview-mobile-counts" aria-hidden="true">
@@ -110,21 +119,230 @@ export default function OverviewPage() {
   const startLabel = sites.length === 0 ? '添加站点' : ruleSets.length === 0 ? '配置规则' : '开始检测'
   const ruleCount = ruleSets.reduce((sum, set) => sum + (set.ruleCount ?? 0), 0)
 
+  /* ── 货架舞台：五个壁龛 + 推镜详情 ── */
+  const niches = siteRows.slice(0, 5)
+  const [detail, setDetail] = React.useState<number | null>(null)
+  const [cam, setCam] = React.useState<{ tx: number; ty: number; s: number } | null>(null)
+  const [pulse, setPulse] = React.useState(0)
+  const stageRef = React.useRef<HTMLDivElement | null>(null)
+  const camRef = React.useRef<HTMLDivElement | null>(null)
+  const nicheRefs = React.useRef<Array<HTMLButtonElement | null>>([])
+
+  const measure = React.useCallback((index: number) => {
+    const el = nicheRefs.current[index]
+    const stage = stageRef.current
+    const camEl = camRef.current
+    if (!el || !stage || !camEl) return null
+    const W = stage.clientWidth
+    const H = stage.clientHeight
+    // 壁龛相对 .atelier-cam 的未变换坐标
+    const origin = camEl.getBoundingClientRect()
+    const box = el.getBoundingClientRect()
+    const scaleNow = cam ? cam.s : 1
+    const x = (box.left - origin.left) / scaleNow
+    const y = (box.top - origin.top) / scaleNow
+    const w = box.width / scaleNow
+    const h = box.height / scaleNow
+    if (!w || !h) return null
+    const phone = window.matchMedia('(max-width: 820px), (max-aspect-ratio: 4/5)').matches
+    const S = phone
+      ? Math.min((0.76 * W) / w, (0.42 * H) / h)
+      : Math.min((0.44 * W) / w, (0.86 * H) / h)
+    const targetX = phone ? 0.5 * W : 0.66 * W
+    const targetY = phone ? 0.27 * H : 0.5 * H
+    return {
+      tx: targetX - (x + w / 2) * S,
+      ty: targetY - (y + h / 2) * S,
+      s: S
+    }
+  }, [cam])
+
+  const focusNiche = React.useCallback((index: number) => {
+    const next = measure(index)
+    if (!next) return
+    setCam(next)
+    setDetail(index)
+  }, [measure])
+
+  const openNiche = React.useCallback((index: number) => {
+    setPulse(0)
+    focusNiche(index)
+  }, [focusNiche])
+
+  const closeShelf = React.useCallback(() => {
+    setDetail(null)
+    setCam(null)
+  }, [])
+
+  const stepNiche = React.useCallback((dir: number) => {
+    setDetail((current) => {
+      if (current === null) return current
+      const next = (current + dir + 5) % 5
+      const target = measure(next)
+      if (target) setCam(target)
+      setPulse((p) => p + 1)
+      return next
+    })
+  }, [measure])
+
+  React.useEffect(() => {
+    if (detail === null) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { event.preventDefault(); closeShelf() }
+      else if (event.key === 'ArrowLeft') { event.preventDefault(); stepNiche(-1) }
+      else if (event.key === 'ArrowRight') { event.preventDefault(); stepNiche(1) }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [detail, closeShelf, stepNiche])
+
+  React.useEffect(() => {
+    const onResize = () => {
+      if (detail === null) return
+      const next = measure(detail)
+      if (next) setCam(next)
+    }
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [detail, measure])
+
+  const activeRow = detail !== null ? niches[detail] : null
+  const activeTask = activeRow?.task ?? null
+  const activeSignal = signalFor(activeTask)
+  const activeScore = scoreFor(activeTask)
+
   return (
     <div className="app-page app-page--overview overview-page">
-      <header className="overview-intro" aria-labelledby="overview-title">
-        <div className="overview-intro-copy">
-          <div className="overview-kicker"><span className="overview-kicker-mark" aria-hidden="true" />网站质量工作台</div>
-          <h1 id="overview-title">让每个站点，<span>一目了然。</span></h1>
-          <p>在同一处查看站点状态、检测进度与需要处理的问题。</p>
+      <section className={`atelier${detail !== null ? ' is-detail' : ''}`} aria-label="站点货架">
+        <div ref={stageRef} className="atelier-stage">
+          <div className="atelier-wall" aria-hidden="true" />
+          <div className="atelier-floor" aria-hidden="true" />
+
+          <div
+            ref={camRef}
+            className="atelier-cam"
+            style={cam ? { transform: `translate3d(${cam.tx}px, ${cam.ty}px, 0) scale(${cam.s})` } : undefined}
+          >
+            <div className="atelier-inner">
+              <div className={`atelier-row${pulse ? ' is-pulsing' : ''}`} key={`row-${pulse}`}>
+                {niches.length === 0 && !loading && (
+                  <div className="atelier-empty">
+                    <span>还没有监测站点</span>
+                    <Link href="/sites">添加第一个站点<ArrowUpRight aria-hidden="true" /></Link>
+                  </div>
+                )}
+                {niches.map(({ site, task }, index) => {
+                  const signal = signalFor(task)
+                  const score = scoreFor(task)
+                  return (
+                    <div className={`niche-slot${detail === index ? ' is-active' : ''}`} key={site.id}>
+                      <button
+                        type="button"
+                        ref={(el) => { nicheRefs.current[index] = el }}
+                        className={`niche niche--${signal.tone}`}
+                        onClick={() => (detail === null ? openNiche(index) : focusNiche(index))}
+                        aria-label={`${site.name}，${signal.label}，查看详情`}
+                      >
+                        <span className="niche-lamp" aria-hidden="true" />
+                        <span className="niche-stone" aria-hidden="true" />
+                        <span className="niche-glow" aria-hidden="true" />
+                        <span className="niche-body">
+                          <span className="niche-mark" aria-hidden="true">{site.name.slice(0, 1)}</span>
+                          <span className="niche-score">{score === null ? '—' : score}</span>
+                          <span className={`niche-state overview-signal--${signal.tone}`}>
+                            <i aria-hidden="true" />{signal.label}
+                          </span>
+                        </span>
+                      </button>
+                      <div className="niche-label">
+                        <span className="niche-name">{site.name}</span>
+                        <span className="niche-meta">
+                          <span>N°0{index + 1}</span>
+                          <span>·</span>
+                          <span>{task ? `${task.passCount} 通过` : '暂无记录'}</span>
+                        </span>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          </div>
+
+          <div className="atelier-shade" aria-hidden="true" />
+
+          <div className="atelier-actions">
+            <span className="overview-live-pill">
+              <i aria-hidden="true" />
+              {loading ? '正在同步状态' : running > 0 ? `${running} 项检测运行中` : '工作台已就绪'}
+            </span>
+            <Link className="overview-run-button" href={startHref}>
+              {startLabel}<ArrowUpRight aria-hidden="true" />
+            </Link>
+          </div>
+
+          <aside className={`atelier-panel${detail !== null ? ' is-on' : ''}`} aria-live="polite">
+            <div className="g" style={{ '--i': 0 } as React.CSSProperties}>
+              <p className="panel-eyebrow">
+                {detail === null ? '' : `N°0${detail + 1} · ${activeSignal.label}`}
+              </p>
+            </div>
+            <div className="g" style={{ '--i': 1 } as React.CSSProperties}>
+              <h2 className="panel-name">{activeRow?.site.name ?? ''}</h2>
+              <p className="panel-desc">
+                {activeRow ? displayUrl(activeRow.site.url) : ''}
+                {activeTask ? ` · 最近运行 ${fmtTime(activeTask.finishedAt ?? activeTask.startedAt)}` : ''}
+              </p>
+            </div>
+            <div className="g" style={{ '--i': 2 } as React.CSSProperties}>
+              <div className="panel-rows">
+                <div className="panel-row"><span className="k">通过</span><span>{activeTask?.passCount ?? '—'}</span></div>
+                <div className="panel-row"><span className="k">提醒</span><span>{activeTask?.warnCount ?? '—'}</span></div>
+                <div className="panel-row"><span className="k">待验收</span><span>{activeTask?.verifyCount ?? '—'}</span></div>
+                <div className="panel-row"><span className="k">失败</span><span>{activeTask?.failCount ?? '—'}</span></div>
+              </div>
+            </div>
+            <div className="g" style={{ '--i': 3 } as React.CSSProperties}>
+              <div className="panel-price">
+                <span className="amt">{activeScore === null ? '—' : activeScore}</span>
+                <span className="unit">质量分 · 满分 100</span>
+              </div>
+              <Link
+                className="panel-add"
+                href={activeTask ? `/runs/${activeTask.id}` : '/sites'}
+              >
+                {activeTask ? '查看检测报告' : '管理站点'}
+              </Link>
+              <div className="panel-foot">
+                <button type="button" className="panel-back" onClick={closeShelf}>
+                  <svg viewBox="0 0 12 10" aria-hidden="true">
+                    <path d="M5.5 1 1 5l4.5 4M1 5h10" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                  返回货架
+                </button>
+                <div className="panel-nav">
+                  <button type="button" className="panel-arrow" aria-label="上一个站点" onClick={() => stepNiche(-1)}>
+                    <svg viewBox="0 0 8 12" aria-hidden="true"><path d="M6.5 1 1.5 6l5 5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                  </button>
+                  <span className="panel-count">{detail === null ? '01 / 05' : `0${detail + 1} / 0${Math.max(niches.length, 1)}`}</span>
+                  <button type="button" className="panel-arrow" aria-label="下一个站点" onClick={() => stepNiche(1)}>
+                    <svg viewBox="0 0 8 12" aria-hidden="true"><path d="M1.5 1 6.5 6l-5 5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </aside>
         </div>
-        <div className="overview-intro-actions">
-          <span className="overview-live-pill"><i aria-hidden="true" />{loading ? '正在同步状态' : running > 0 ? `${running} 项检测运行中` : '工作台已就绪'}</span>
-          <Link className="overview-run-button" href={startHref}>
-            {startLabel}<ArrowUpRight aria-hidden="true" />
-          </Link>
+
+        <div className="atelier-foot">
+          <div className="atelier-copy" aria-hidden={detail !== null}>
+            <p className="atelier-eyebrow">Website quality · Monitoring desk</p>
+            <h1>让每个站点，<em>一目了然。</em></h1>
+            <p className="atelier-sub">在同一处查看站点状态、检测进度与需要处理的问题。</p>
+            <p className="atelier-touch">触碰壁龛进入详情</p>
+          </div>
         </div>
-      </header>
+      </section>
 
       <section className="overview-readout" aria-label="工作台关键数据">
         <div className="overview-metric overview-metric--focus">
