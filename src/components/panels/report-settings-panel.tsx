@@ -2,11 +2,11 @@
 
 import * as React from 'react'
 import { ImageIcon, Save, Trash2 } from 'lucide-react'
-import { Button, Card, Input, Label, PageHeader } from '@/components/ui'
+import { Button, Card, Input, Label } from '@/components/ui'
 import type { ReportSettings } from '@/lib/types'
 import { friendlyError } from '@/lib/client-fetch'
 
-export default function ReportSettingsPage() {
+export default function ReportSettingsPanel() {
   const [settings, setSettings] = React.useState<ReportSettings | null>(null)
   const [saved, setSaved] = React.useState(false)
   const [error, setError] = React.useState('')
@@ -52,16 +52,16 @@ export default function ReportSettingsPage() {
   }
 
   return (
-    <div className="app-page app-page--report-settings mx-auto max-w-3xl space-y-7">
-      <PageHeader
-        eyebrow="Reports / Settings"
-        title="报告设置"
-        description="配置报告品牌信息。设置会同步应用到网页报告与导出的 PDF。"
-        actions={<Button onClick={save} disabled={saving}><Save className="h-4 w-4" /> {saving ? '保存中…' : '保存'}</Button>}
-      />
+    <div className="mx-auto max-w-2xl space-y-6">
+      <div className="atelier-toolbar">
+        <p className="atelier-toolbar-note">设置会同步应用到网页报告与导出的 PDF</p>
+        <div className="atelier-toolbar-actions">
+          <Button onClick={save} disabled={saving}><Save className="h-4 w-4" /> {saving ? '保存中…' : '保存'}</Button>
+        </div>
+      </div>
 
-      {error && <div className="rounded-lg bg-danger-soft px-4 py-3 text-sm text-danger-soft-foreground">{error}</div>}
-      {saved && <div className="text-sm font-medium text-success">设置已保存</div>}
+      {error && <div className="atelier-alert atelier-alert--danger">{error}</div>}
+      {saved && <div className="atelier-alert atelier-alert--success">设置已保存</div>}
 
       <Card className="divide-y divide-border">
         <div className="flex items-center justify-between gap-4 px-5 py-4">
@@ -69,7 +69,7 @@ export default function ReportSettingsPage() {
             <h2 className="text-sm font-extrabold">基本信息</h2>
             <p className="mt-1 text-xs text-foreground-subtle">显示在报告封面与页脚。</p>
           </div>
-          <span className="rounded-full bg-primary-soft px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-primary">Brand</span>
+          <span className="atelier-chip">Brand</span>
         </div>
         <div className="space-y-5 p-5">
           <label className="block space-y-1.5">
@@ -93,6 +93,7 @@ export default function ReportSettingsPage() {
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-3">
             {settings.logoPath ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
               <img src={settings.logoPath} alt="公司 LOGO" className="h-10 max-w-40 rounded-md border border-border bg-white object-contain px-2 py-1" />
             ) : (
               <span className="flex h-10 w-10 items-center justify-center rounded-md border border-dashed border-border-strong text-foreground-subtle">

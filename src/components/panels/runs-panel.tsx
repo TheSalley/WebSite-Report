@@ -1,10 +1,8 @@
 'use client'
 
 import * as React from 'react'
-import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { ChevronLeft, ChevronRight, Play, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react'
-import { Button, Card, Dialog, Empty, PageHeader, Select, Spinner, StatusBadge } from '@/components/ui'
+import { Button, Card, Dialog, Empty, Select, Spinner, StatusBadge } from '@/components/ui'
 import { useConfirm } from '@/components/confirm'
 import { TaskProgressBar } from '@/components/task-progress'
 import { SitePicker } from '@/components/site-picker'
@@ -22,9 +20,16 @@ type TaskListResponse = {
   running: number
 }
 
-export default function RunsPage() {
+export default function RunsPanel({
+  onOpenTask,
+  onGoSites,
+  onGoRules
+}: {
+  onOpenTask: (taskId: number) => void
+  onGoSites: () => void
+  onGoRules: () => void
+}) {
   const confirm = useConfirm()
-  const router = useRouter()
   const [tasks, setTasks] = React.useState<TaskRow[]>([])
   const [sites, setSites] = React.useState<Site[]>([])
   const [ruleSets, setRuleSets] = React.useState<RuleSet[]>([])
@@ -76,7 +81,6 @@ export default function RunsPage() {
   }, [load])
 
   const openStart = () => {
-    // 默认选中最近添加的站点（与列表顺序一致）
     const newest = sites.reduce<Site | null>((best, s) => (!best || s.id > best.id ? s : best), null)
     setSiteId(newest ? String(newest.id) : '')
     setRuleSetId(ruleSets[0] ? String(ruleSets[0].id) : '')
@@ -96,7 +100,7 @@ export default function RunsPage() {
       setStartOpen(false)
       runningRef.current += 1
       await load()
-      if (body.id) router.push(`/runs/${body.id}`)
+      if (body.id) onOpenTask(Number(body.id))
     } catch (e) {
       setError(friendlyError(e))
     } finally {
@@ -128,74 +132,67 @@ export default function RunsPage() {
   const canStart = sites.length > 0 && ruleSets.length > 0
 
   return (
-    <div className="app-page app-page--runs space-y-7">
-      <PageHeader
-        eyebrow="Runs / Detection"
-        title="检测"
-        description="选择站点与规则分组，用真实浏览器跑完整流程。每次结果都会留下可回看的证据。"
-        actions={
-          <>
-            <Button variant="ghost" size="sm" onClick={load} aria-label="刷新">
-              <RefreshCw className="h-4 w-4" />
-            </Button>
-            <Button onClick={openStart} disabled={!canStart}>
-              <Play className="h-4 w-4 fill-current" /> 开始检测
-            </Button>
-          </>
-        }
-      />
+    <div className="space-y-6">
+      <div className="atelier-toolbar">
+        <p className="atelier-toolbar-note">共 {total} 次检测 · {running > 0 ? `${running} 项运行中` : '队列空闲'}</p>
+        <div className="atelier-toolbar-actions">
+          <Button variant="ghost" size="sm" onClick={load} aria-label="刷新">
+            <RefreshCw className="h-4 w-4" />
+          </Button>
+          <Button onClick={openStart} disabled={!canStart}>
+            <Play className="h-4 w-4 fill-current" /> 开始检测
+          </Button>
+        </div>
+      </div>
 
-      {error && <div className="rounded-lg bg-danger-soft px-4 py-3 text-sm text-danger-soft-foreground">{error}</div>}
+      {error && <div className="atelier-alert atelier-alert--danger">{error}</div>}
 
       {!canStart && (
         <Card className="px-4 py-3 text-sm text-foreground-muted">
           需要至少一个站点和一套规则。
-          {sites.length === 0 && <Link href="/sites" className="ml-2 font-medium text-primary hover:underline">添加站点</Link>}
-          {ruleSets.length === 0 && <Link href="/rules" className="ml-2 font-medium text-primary hover:underline">配置规则</Link>}
+          {sites.length === 0 && <button type="button" onClick={onGoSites} className="ml-2 font-medium text-primary hover:underline">添加站点</button>}
+          {ruleSets.length === 0 && <button type="button" onClick={onGoRules} className="ml-2 font-medium text-primary hover:underline">配置规则</button>}
         </Card>
       )}
 
-      <section className="runs-overview-stats grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="hero-card rounded-2xl px-5 py-4 text-white">
-          <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.16em] text-white/40">
-            <span>Live queue</span>
-            <span className="h-1.5 w-1.5 rounded-full bg-success" />
-          </div>
-          <div className="mt-3 flex items-end justify-between">
-            <span className="stage-number text-4xl">{running}</span>
-            <span className="mb-1 text-xs text-white/45">运行中</span>
+      <section className="atelier-stats">
+        <div className="atelier-stat atelier-stat--accent">
+          <div className="atelier-stat-key"><span>Live queue</span><span className="atelier-dot" /></div>
+          <div className="atelier-stat-value">
+            <span className="atelier-num">{running}</span>
+            <span className="atelier-stat-unit">运行中</span>
           </div>
         </div>
-        <div className="panel rounded-2xl px-5 py-4">
-          <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-foreground-subtle">All runs</div>
-          <div className="mt-3 flex items-end justify-between">
-            <span className="stage-number text-4xl text-foreground">{total}</span>
-            <span className="mb-1 text-xs text-foreground-subtle">次检测</span>
+        <div className="atelier-stat">
+          <div className="atelier-stat-key"><span>All runs</span></div>
+          <div className="atelier-stat-value">
+            <span className="atelier-num">{total}</span>
+            <span className="atelier-stat-unit">次检测</span>
           </div>
         </div>
-        <div className="panel rounded-2xl px-5 py-4">
-          <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-foreground-subtle">Sites</div>
-          <div className="mt-3 flex items-end justify-between">
-            <span className="stage-number text-4xl text-foreground">{sites.length}</span>
-            <Link href="/sites" className="mb-1 text-xs font-bold text-primary hover:underline">管理</Link>
+        <div className="atelier-stat">
+          <div className="atelier-stat-key"><span>Sites</span></div>
+          <div className="atelier-stat-value">
+            <span className="atelier-num">{sites.length}</span>
+            <button type="button" onClick={onGoSites} className="atelier-stat-link">管理</button>
           </div>
         </div>
-        <div className="panel rounded-2xl px-5 py-4">
-          <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-foreground-subtle">Rule sets</div>
-          <div className="mt-3 flex items-end justify-between">
-            <span className="stage-number text-4xl text-foreground">{ruleSets.length}</span>
-            <Link href="/rules" className="mb-1 text-xs font-bold text-primary hover:underline">配置</Link>
+        <div className="atelier-stat">
+          <div className="atelier-stat-key"><span>Rule sets</span></div>
+          <div className="atelier-stat-value">
+            <span className="atelier-num">{ruleSets.length}</span>
+            <button type="button" onClick={onGoRules} className="atelier-stat-link">配置</button>
           </div>
         </div>
       </section>
 
-      <section className="run-history-section space-y-3">
-        <div className="section-index-heading flex items-end justify-between gap-3">
+      <section className="space-y-3">
+        <div className="atelier-section-head">
           <div>
-            <div className="eyebrow mb-2">History</div>
-            <h2 className="text-xl font-extrabold tracking-tight">检测记录</h2>
+            <div className="atelier-kicker">History</div>
+            <h2 className="atelier-h2">检测记录</h2>
           </div>
-          <span className="text-xs text-foreground-subtle">共 {total} 次</span>
+          <span className="atelier-section-meta">共 {total} 次</span>
         </div>
 
         {loading ? (
@@ -207,55 +204,53 @@ export default function RunsPage() {
             description={canStart ? '点击「开始检测」选择站点和规则。' : '先添加站点并配置规则。'}
           />
         ) : (
-          <Card className="run-history-list divide-y divide-border overflow-hidden">
-            {tasks.map((task) => {
-              return (
-                <div key={task.id} className="group grid gap-3 px-5 py-4 transition-colors hover:bg-primary-soft/25 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-                  <Link href={`/runs/${task.id}`} className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="truncate text-[15px] font-bold">{task.site?.name ?? `站点 #${task.siteId}`}</span>
-                      <StatusBadge status={task.status} />
-                      <span className="rounded-full bg-black/[0.045] px-2 py-0.5 text-[10px] font-semibold text-foreground-muted dark:bg-white/[0.06]">{task.ruleSet?.name ?? `规则 #${task.ruleSetId}`}</span>
+          <div className="atelier-list">
+            {tasks.map((task) => (
+              <div key={task.id} className="atelier-list-row group">
+                <button type="button" onClick={() => onOpenTask(task.id)} className="atelier-list-main min-w-0 text-left">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="atelier-row-title">{task.site?.name ?? `站点 #${task.siteId}`}</span>
+                    <StatusBadge status={task.status} />
+                    <span className="atelier-chip">{task.ruleSet?.name ?? `规则 #${task.ruleSetId}`}</span>
+                  </div>
+                  <div className="atelier-row-sub mt-1">{displayUrl(task.site?.url ?? '')}</div>
+                  {task.status === 'running' && task.progress && (
+                    <div className="mt-2 max-w-md">
+                      <TaskProgressBar progress={task.progress} compact />
                     </div>
-                    <div className="mt-1 truncate text-xs text-foreground-subtle">{displayUrl(task.site?.url ?? '')}</div>
-                    {task.status === 'running' && task.progress && (
-                      <div className="max-w-md">
-                        <TaskProgressBar progress={task.progress} compact />
-                      </div>
-                    )}
-                  </Link>
-                  <div className="flex items-center justify-between gap-4 sm:justify-end">
-                    <div className="flex items-center gap-2 text-xs">
-                      {task.status === 'success' || task.status === 'failed' || task.status === 'stopped' ? (
-                        <>
-                          <span className="rounded-full bg-success-soft px-2 py-1 font-bold text-success">通过 {task.passCount}</span>
-                          <span className="rounded-full bg-danger-soft px-2 py-1 font-bold text-danger">失败 {task.failCount}</span>
-                        </>
-                      ) : (
-                        <span className="flex items-center gap-1.5 text-foreground-subtle"><Spinner className="h-3 w-3" /> 处理中</span>
-                      )}
-                    </div>
-                    <span className="tabular-nums text-xs text-foreground-subtle">{fmtTime(task.startedAt)}</span>
-                    {task.status !== 'running' && (
-                      <button
-                        type="button"
-                        onClick={() => deleteTask(task)}
-                        aria-label={`删除 ${task.site?.name ?? `任务 #${task.id}`}`}
-                        className="rounded-full p-1.5 text-foreground-subtle opacity-0 transition-opacity hover:bg-danger-soft hover:text-danger focus-visible:opacity-100 group-hover:opacity-100"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                  )}
+                </button>
+                <div className="atelier-row-actions">
+                  <div className="flex items-center gap-2 text-xs">
+                    {task.status === 'success' || task.status === 'failed' || task.status === 'stopped' ? (
+                      <>
+                        <span className="atelier-pill atelier-pill--pass">通过 {task.passCount}</span>
+                        <span className="atelier-pill atelier-pill--fail">失败 {task.failCount}</span>
+                      </>
+                    ) : (
+                      <span className="flex items-center gap-1.5 text-foreground-subtle"><Spinner className="h-3 w-3" /> 处理中</span>
                     )}
                   </div>
+                  <span className="atelier-row-date">{fmtTime(task.startedAt)}</span>
+                  {task.status !== 'running' && (
+                    <button
+                      type="button"
+                      onClick={() => deleteTask(task)}
+                      aria-label={`删除 ${task.site?.name ?? `任务 #${task.id}`}`}
+                      className="atelier-icon-btn group-hover:opacity-100"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                 </div>
-              )
-            })}
-          </Card>
+              </div>
+            ))}
+          </div>
         )}
 
         {totalPages > 1 && (
-          <div className="flex items-center justify-between gap-3 pt-1">
-            <span className="text-xs text-foreground-subtle">第 {page} / {totalPages} 页</span>
+          <div className="atelier-pager">
+            <span>第 {page} / {totalPages} 页</span>
             <div className="flex items-center gap-2">
               <Select
                 value={String(pageSize)}

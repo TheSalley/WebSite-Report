@@ -1,8 +1,6 @@
 'use client'
 
 import * as React from 'react'
-import Link from 'next/link'
-import { useParams } from 'next/navigation'
 import {
   ArrowLeft,
   ChevronDown,
@@ -18,7 +16,7 @@ import {
   CircleMinus,
   Clock3
 } from 'lucide-react'
-import { Button, Card, Empty, Input, PageHeader, Spinner, StatusBadge } from '@/components/ui'
+import { Button, Card, Empty, Input, Spinner, StatusBadge } from '@/components/ui'
 import { useConfirm } from '@/components/confirm'
 import { TaskProgressBar } from '@/components/task-progress'
 import type { CheckResult } from '@/lib/types'
@@ -41,9 +39,13 @@ const DELIVERABLE_STATUS_OPTIONS = [
   { value: 'verify', label: '待验收' }
 ]
 
-export default function TaskDetailPage() {
-  const params = useParams<{ id: string }>()
-  const taskId = Number(params.id)
+export default function RunDetailPanel({
+  taskId,
+  onBack
+}: {
+  taskId: number
+  onBack: () => void
+}) {
   const confirm = useConfirm()
 
   const [task, setTask] = React.useState<TaskRow | null>(null)
@@ -236,10 +238,10 @@ export default function TaskDetailPage() {
   if (error && !task) {
     return (
       <div className="space-y-5">
-        <Link href="/runs" className="inline-flex items-center gap-1.5 text-sm text-foreground-muted hover:text-foreground">
+        <button type="button" onClick={onBack} className="atelier-back-link">
           <ArrowLeft className="h-4 w-4" /> 返回检测
-        </Link>
-        <div className="rounded-lg bg-danger-soft px-4 py-3 text-sm text-danger-soft-foreground">{error}</div>
+        </button>
+        <div className="atelier-alert atelier-alert--danger">{error}</div>
       </div>
     )
   }
@@ -247,35 +249,35 @@ export default function TaskDetailPage() {
   if (!task) return null
 
   return (
-    <div className="app-page app-page--run-detail space-y-7">
-      <div className="run-detail-heading">
-        <Link href="/runs" className="mb-4 inline-flex items-center gap-1.5 text-sm text-foreground-muted hover:text-foreground">
-          <ArrowLeft className="h-4 w-4" /> 返回检测
-        </Link>
-        <PageHeader
-          eyebrow="Run detail"
-          title={task.site?.name ?? `站点 #${task.siteId}`}
-          description={displayUrl(task.site?.url ?? '')}
-          actions={
-            <>
-              {task.status === 'running' && (
-                <Button variant="outline" onClick={cancelTask} disabled={cancelling}>
-                  {cancelling ? <Spinner /> : <X className="h-4 w-4" />} 终止
-                </Button>
-              )}
-              {hasDrafts && (
-                <Button onClick={saveDeliverables} disabled={saving}>
-                  {saving && <Spinner />} 保存修改
-                </Button>
-              )}
-              {task.status === 'success' && (
-                <Link href={`/reports/${task.id}`} target="_blank">
-                  <Button variant="outline"><FileText className="h-4 w-4" /> 查看报告</Button>
-                </Link>
-              )}
-            </>
-          }
-        />
+    <div className="space-y-6">
+      <div className="atelier-toolbar">
+        <div className="min-w-0">
+          <button type="button" onClick={onBack} className="atelier-back-link">
+            <ArrowLeft className="h-4 w-4" /> 返回检测
+          </button>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <h2 className="atelier-h2">{task.site?.name ?? `站点 #${task.siteId}`}</h2>
+            <StatusBadge status={task.status} />
+          </div>
+          <p className="atelier-row-sub mt-1">{displayUrl(task.site?.url ?? '')}</p>
+        </div>
+        <div className="atelier-toolbar-actions">
+          {task.status === 'running' && (
+            <Button variant="outline" onClick={cancelTask} disabled={cancelling}>
+              {cancelling ? <Spinner /> : <X className="h-4 w-4" />} 终止
+            </Button>
+          )}
+          {hasDrafts && (
+            <Button onClick={saveDeliverables} disabled={saving}>
+              {saving && <Spinner />} 保存修改
+            </Button>
+          )}
+          {task.status === 'success' && (
+            <a href={`/reports/${task.id}`} target="_blank" rel="noreferrer">
+              <Button variant="outline"><FileText className="h-4 w-4" /> 查看报告</Button>
+            </a>
+          )}
+        </div>
       </div>
 
       {error && <div className="rounded-lg bg-danger-soft px-4 py-3 text-sm text-danger-soft-foreground">{error}</div>}

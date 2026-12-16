@@ -1,8 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import Link from 'next/link'
-import { usePathname, useRouter } from 'next/navigation'
+import { usePathname } from 'next/navigation'
 
 /** 图版：与 public/puffle.html 使用同一张底图（含运行时眼贴合成）。 */
 const PLATE =
@@ -28,6 +27,8 @@ const LABELS: ReadonlyArray<readonly [number, number]> = [
 ]
 
 export type ShelfItem = {
+  /** 功能标识，用于就地展开对应面板 */
+  key: string
   /** 面板上的小号序号标题，如 “N°01 · 站点总览” */
   eyebrow: string
   /** 主标题，拆成正体与斜体两段 */
@@ -40,9 +41,8 @@ export type ShelfItem = {
   /** 面板左下大数字与单位 */
   amount: string
   unit: string
-  /** 主行动按钮文案与目标 */
+  /** 主行动按钮文案 */
   action: string
-  href: string
   /** 货架标签 */
   label: string
   meta: string
@@ -54,8 +54,20 @@ const ZERO: Cam = { tx: 0, ty: 0, s: 1 }
 
 const cx = (...parts: Array<string | false | null | undefined>) => parts.filter(Boolean).join(' ')
 
-export default function AtelierShelf({ items }: { items: ReadonlyArray<ShelfItem> }) {
-  const router = useRouter()
+export default function AtelierShelf({
+  items,
+  activeFeature,
+  onOpenFeature,
+  onCloseFeature
+}: {
+  items: ReadonlyArray<ShelfItem>
+  /** 当前展开的功能 key（null 表示在货架上） */
+  activeFeature: string | null
+  /** 就地展开某个功能 */
+  onOpenFeature: (key: string) => void
+  /** 关闭功能层并退回货架 */
+  onCloseFeature: () => void
+}) {
   const pathname = usePathname()
 
   const rootRef = React.useRef<HTMLDivElement | null>(null)
@@ -783,18 +795,31 @@ export default function AtelierShelf({ items }: { items: ReadonlyArray<ShelfItem
 
   const item = active >= 0 ? items[active] : null
 
-  /** 主按钮：先跑一遍飞入轨迹（puffle 的招牌动作），落袋后再进入对应功能。 */
+  /** 主按钮：先跑飞入轨迹（puffle 的招牌动作），落袋后就地展开功能。 */
   const enterFeature = () => {
     if (!item || flyingRef.current) return
-    const target = item.href
+    const key = item.key
     addToBag()
-    window.setTimeout(() => router.push(target), D(920))
+    window.setTimeout(() => onOpenFeature(key), D(920))
   }
+
+  /** 功能层打开时，Esc 先退回货架。 */
+  React.useEffect(() => {
+    if (!activeFeature) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        onCloseFeature()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [activeFeature, onCloseFeature])
 
   return (
     <div
       ref={rootRef}
-      className={cx('atelier-root', ready && 'ready', zoomed && 'zoomed')}
+      className={cx('atelier-root', ready && 'ready', zoomed && 'zoomed', activeFeature && 'has-feature')}
       data-pathname={pathname}
     >
       {/* 桌面：图版 + 五个壁龛 */}
@@ -912,10 +937,10 @@ export default function AtelierShelf({ items }: { items: ReadonlyArray<ShelfItem
 
       <div ref={shadeRef} className="shade" />
 
-      <Link className="brand" href="/" aria-label="返回总览">
+      <button type="button" className="brand" onClick={onCloseFeature} aria-label="返回货架">
         <span className="word">YEHAI</span>
         <span className="tag">QUALITY ATELIER</span>
-      </Link>
+      </button>
 
       <p className="hint">SELECT A NICHE TO ENTER</p>
 
@@ -924,13 +949,14 @@ export default function AtelierShelf({ items }: { items: ReadonlyArray<ShelfItem
           {items.map((it, i) => (
             <React.Fragment key={`pill-${i}`}>
               {i > 0 && <span className="dot" aria-hidden="true" data-phone={i > 1 ? 'hide' : undefined}>·</span>}
-              <Link
-                href={it.href}
-                aria-current={pathname === it.href ? 'page' : undefined}
+              <button
+                type="button"
+                onClick={() => onOpenFeature(it.key)}
+                aria-current={activeFeature === it.key ? 'page' : undefined}
                 data-phone={i > 1 ? 'hide' : undefined}
               >
                 {it.label}
-              </Link>
+              </button>
             </React.Fragment>
           ))}
         </span>

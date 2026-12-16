@@ -2,6 +2,13 @@
 
 import * as React from 'react'
 import AtelierShelf, { type ShelfItem } from '@/components/atelier-shelf'
+import AtelierFeature from '@/components/atelier-feature'
+import OverviewPanel from '@/components/panels/overview-panel'
+import RunsPanel from '@/components/panels/runs-panel'
+import RunDetailPanel from '@/components/panels/run-detail-panel'
+import SitesPanel from '@/components/panels/sites-panel'
+import RulesPanel from '@/components/panels/rules-panel'
+import ReportSettingsPanel from '@/components/panels/report-settings-panel'
 import { fetchJson } from '@/lib/client-fetch'
 import type { RuleSet, Site } from '@/lib/types'
 
@@ -22,38 +29,41 @@ type OverviewResponse = {
   running: number
 }
 
-export default function ShelfPage() {
+/** 舞台卡片上的实时摘要：与各功能面板共用同一批接口。 */
+function useShelfStats() {
   const [sites, setSites] = React.useState<Site[]>([])
   const [latestBySite, setLatestBySite] = React.useState<Record<string, OverviewTask>>({})
   const [totalRuns, setTotalRuns] = React.useState(0)
   const [running, setRunning] = React.useState(0)
   const [ruleSets, setRuleSets] = React.useState<RuleSet[]>([])
 
-  React.useEffect(() => {
-    let cancelled = false
-    const load = async () => {
-      try {
-        const [overview, sets] = await Promise.all([
-          fetchJson<OverviewResponse>('/api/overview'),
-          fetchJson<RuleSet[]>('/api/rulesets')
-        ])
-        if (cancelled) return
-        setSites(overview.sites)
-        setLatestBySite(overview.latestBySite)
-        setTotalRuns(overview.totalRuns)
-        setRunning(overview.running)
-        setRuleSets(sets)
-      } catch {
-        /* 静默：舞台仍可导航 */
-      }
-    }
-    void load()
-    const timer = window.setInterval(load, 15000)
-    return () => {
-      cancelled = true
-      window.clearInterval(timer)
+  const load = React.useCallback(async () => {
+    try {
+      const [overview, sets] = await Promise.all([
+        fetchJson<OverviewResponse>('/api/overview'),
+        fetchJson<RuleSet[]>('/api/rulesets')
+      ])
+      setSites(overview.sites)
+      setLatestBySite(overview.latestBySite)
+      setTotalRuns(overview.totalRuns)
+      setRunning(overview.running)
+      setRuleSets(sets)
+    } catch {
+      /* 静默：舞台仍可导航 */
     }
   }, [])
+
+  React.useEffect(() => {
+    void load()
+    const timer = window.setInterval(load, 15000)
+    return () => window.clearInterval(timer)
+  }, [load])
+
+  return { sites, latestBySite, totalRuns, running, ruleSets, reload: load }
+}
+
+export default function ShelfPage() {
+  const { sites, latestBySite, totalRuns, running, ruleSets } = useShelfStats()
 
   const tasks = React.useMemo(
     () => sites.map((s) => latestBySite[String(s.id)] ?? null),
@@ -68,6 +78,7 @@ export default function ShelfPage() {
   const items: ShelfItem[] = React.useMemo(
     () => [
       {
+        key: 'overview',
         eyebrow: 'N°01 · 工作台',
         title: '站点',
         accent: '总览',
@@ -79,12 +90,12 @@ export default function ShelfPage() {
         ],
         amount: String(needsReview),
         unit: 'Needs review',
-        action: '进入总览',
-        href: '/overview',
+        action: '展开总览',
         label: '总览',
         meta: `N°01 · ${needsReview} 待处理`
       },
       {
+        key: 'runs',
         eyebrow: 'N°02 · 检测台',
         title: '运行',
         accent: '检测',
@@ -97,11 +108,11 @@ export default function ShelfPage() {
         amount: String(totalRuns),
         unit: 'Total runs',
         action: '打开检测台',
-        href: '/runs',
         label: '检测',
         meta: `N°02 · ${totalRuns} 次记录`
       },
       {
+        key: 'sites',
         eyebrow: 'N°03 · 目标库',
         title: '监测',
         accent: '站点',
@@ -114,11 +125,11 @@ export default function ShelfPage() {
         amount: String(sites.length),
         unit: 'Sites',
         action: '管理站点',
-        href: '/sites',
         label: '站点',
         meta: `N°03 · ${sites.length} 个目标`
       },
       {
+        key: 'rules',
         eyebrow: 'N°04 · 规则库',
         title: '检测',
         accent: '规则',
@@ -131,11 +142,11 @@ export default function ShelfPage() {
         amount: String(ruleCount),
         unit: 'Rules',
         action: '配置规则',
-        href: '/rules',
         label: '规则',
         meta: `N°04 · ${ruleCount} 条规则`
       },
       {
+        key: 'reports',
         eyebrow: 'N°05 · 报告',
         title: '报告',
         accent: '设置',
@@ -148,7 +159,6 @@ export default function ShelfPage() {
         amount: String(ruleSets.length),
         unit: 'Chapters',
         action: '打开设置',
-        href: '/reports/settings',
         label: '报告',
         meta: 'N°05 · 导出设置'
       }
@@ -156,5 +166,69 @@ export default function ShelfPage() {
     [needsReview, sites.length, running, totalRuns, failedSites, ruleCount, ruleSets.length]
   )
 
-  return <AtelierShelf items={items} />
+  const [feature, setFeature] = React.useState<string | null>(null)
+  const [taskId, setTaskId] = React.useState<number | null>(null)
+
+  const openFeature = React.useCallback((key: string) => {
+    setTaskId(null)
+    setFeature(key)
+  }, [])
+
+  const closeFeature = React.useCallback(() => {
+    setTaskId(null)
+    setFeature(null)
+  }, [])
+
+  const openTask = React.useCallback((id: number | null) => {
+    setTaskId(id)
+    setFeature('runs')
+  }, [])
+
+  const panelBody = React.useMemo(() => {
+    if (!feature) return null
+    if (feature === 'runs' && taskId !== null) {
+      return <RunDetailPanel taskId={taskId} onBack={() => setTaskId(null)} />
+    }
+    switch (feature) {
+      case 'overview':
+        return (
+          <OverviewPanel
+            onOpenTask={openTask}
+            onGoSites={() => openFeature('sites')}
+            onGoRules={() => openFeature('rules')}
+            onGoRuns={() => openFeature('runs')}
+          />
+        )
+      case 'runs':
+        return (
+          <RunsPanel
+            onOpenTask={openTask}
+            onGoSites={() => openFeature('sites')}
+            onGoRules={() => openFeature('rules')}
+          />
+        )
+      case 'sites':
+        return <SitesPanel />
+      case 'rules':
+        return <RulesPanel />
+      case 'reports':
+        return <ReportSettingsPanel />
+      default:
+        return null
+    }
+  }, [feature, taskId, openFeature, openTask])
+
+  return (
+    <>
+      <AtelierShelf
+        items={items}
+        activeFeature={feature}
+        onOpenFeature={openFeature}
+        onCloseFeature={closeFeature}
+      />
+      <AtelierFeature items={items} feature={feature} onClose={closeFeature}>
+        {panelBody}
+      </AtelierFeature>
+    </>
+  )
 }

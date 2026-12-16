@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import { ChevronLeft, ChevronRight, ExternalLink, Globe, Pencil, Plus, Trash2, Upload } from 'lucide-react'
-import { Button, Card, Dialog, Empty, Input, Label, PageHeader, Select, Spinner, Textarea } from '@/components/ui'
+import { Button, Card, Dialog, Empty, Input, Label, Select, Spinner, Textarea } from '@/components/ui'
 import { useConfirm } from '@/components/confirm'
 import type { Site } from '@/lib/types'
 import { fetchJson, friendlyError } from '@/lib/client-fetch'
@@ -15,7 +15,7 @@ type SiteListResponse = {
   pageSize: number
 }
 
-export default function SitesPage() {
+export default function SitesPanel() {
   const confirm = useConfirm()
   const [sites, setSites] = React.useState<Site[]>([])
   const [total, setTotal] = React.useState(0)
@@ -36,7 +36,6 @@ export default function SitesPage() {
       const data = await fetchJson<SiteListResponse>(`/api/sites?page=${page}&pageSize=${pageSize}`)
       setSites(data.items)
       setTotal(data.total)
-      // 删除末页最后一条后自动回退一页，避免停在空页
       if (data.items.length === 0 && data.total > 0 && page > 1) {
         setPage((p) => Math.max(1, p - 1))
         return
@@ -80,7 +79,6 @@ export default function SitesPage() {
       if (!res.ok) throw new Error(body.error ?? '保存失败')
       setEditOpen(false)
       setError('')
-      // 新建的站点排在第一页最前面，编辑则停留在当前页
       if (editing) await load()
       else if (page === 1) await load()
       else setPage(1)
@@ -133,25 +131,21 @@ export default function SitesPage() {
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
 
   return (
-    <div className="app-page app-page--sites space-y-7">
-      <PageHeader
-        eyebrow="Sites / Inventory"
-        title="站点"
-        description="集中维护需要检测的网站。支持手动录入，也可以一次粘贴整份网址清单。"
-        actions={
-          <>
-            <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}>
-              <Upload className="h-3.5 w-3.5" /> 批量导入
-            </Button>
-            <Button onClick={openCreate}>
-              <Plus className="h-4 w-4" /> 新建站点
-            </Button>
-          </>
-        }
-      />
+    <div className="space-y-6">
+      <div className="atelier-toolbar">
+        <p className="atelier-toolbar-note">共 {total} 个站点</p>
+        <div className="atelier-toolbar-actions">
+          <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}>
+            <Upload className="h-3.5 w-3.5" /> 批量导入
+          </Button>
+          <Button onClick={openCreate}>
+            <Plus className="h-4 w-4" /> 新建站点
+          </Button>
+        </div>
+      </div>
 
-      {error && <div className="rounded-lg bg-danger-soft px-4 py-3 text-sm text-danger-soft-foreground">{error}</div>}
-      {notice && <div className="rounded-lg bg-success-soft px-4 py-3 text-sm text-success-soft-foreground">{notice}</div>}
+      {error && <div className="atelier-alert atelier-alert--danger">{error}</div>}
+      {notice && <div className="atelier-alert atelier-alert--success">{notice}</div>}
 
       {loading ? (
         <Card className="flex justify-center py-16"><Spinner /></Card>
@@ -163,36 +157,27 @@ export default function SitesPage() {
         />
       ) : (
         <div className="space-y-3">
-          <div className="section-index-heading flex items-end justify-between gap-3">
-            <div>
-              <div className="eyebrow mb-2">Inventory</div>
-              <h2 className="text-xl font-extrabold tracking-tight">站点清单</h2>
-            </div>
-            <span className="text-xs text-foreground-subtle">共 {total} 个站点</span>
-          </div>
-          <Card className="site-inventory-list divide-y divide-border overflow-hidden">
+          <div className="atelier-list">
             {sites.map((site) => (
-              <div key={site.id} className="site-inventory-row group grid gap-3 px-5 py-4 transition-colors hover:bg-primary-soft/20 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto] sm:items-center">
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-foreground text-[13px] font-extrabold uppercase text-background">
-                    {site.name.slice(0, 1)}
-                  </span>
+              <div key={site.id} className="atelier-list-row group">
+                <div className="atelier-list-main">
+                  <span className="atelier-mark">{site.name.slice(0, 1)}</span>
                   <div className="min-w-0">
-                    <div className="truncate text-[15px] font-bold">{site.name}</div>
-                    {site.remark && <div className="mt-0.5 truncate text-xs text-foreground-subtle">{site.remark}</div>}
+                    <div className="atelier-row-title">{site.name}</div>
+                    {site.remark && <div className="atelier-row-sub">{site.remark}</div>}
                   </div>
                 </div>
                 <a
                   href={site.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex min-w-0 items-center gap-1.5 text-sm text-foreground-muted transition-colors hover:text-primary"
+                  className="atelier-row-link"
                 >
                   <span className="truncate">{displayUrl(site.url)}</span>
                   <ExternalLink className="h-3.5 w-3.5 shrink-0" />
                 </a>
-                <div className="flex items-center justify-between gap-2 sm:justify-end">
-                  <span className="text-xs tabular-nums text-foreground-subtle">{new Date(site.createdAt).toLocaleDateString('zh-CN')}</span>
+                <div className="atelier-row-actions">
+                  <span className="atelier-row-date">{new Date(site.createdAt).toLocaleDateString('zh-CN')}</span>
                   <div className="flex items-center gap-0.5">
                     <Button variant="ghost" size="sm" onClick={() => openEdit(site)} aria-label={`编辑 ${site.name}`}>
                       <Pencil className="h-3.5 w-3.5" />
@@ -204,11 +189,11 @@ export default function SitesPage() {
                 </div>
               </div>
             ))}
-            </Card>
+          </div>
 
           {totalPages > 1 && (
-            <div className="flex items-center justify-between gap-3 pt-1">
-              <span className="text-xs text-foreground-subtle">共 {total} 个站点 · 第 {page} / {totalPages} 页</span>
+            <div className="atelier-pager">
+              <span>共 {total} 个站点 · 第 {page} / {totalPages} 页</span>
               <div className="flex items-center gap-2">
                 <Select
                   value={String(pageSize)}
