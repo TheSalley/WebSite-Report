@@ -3,9 +3,17 @@
 import * as React from 'react'
 import type { ShelfItem } from '@/components/atelier-shelf'
 
+/** 判定「空白」：点击落在滚动容器的留白上（而非内容列内部）才算。 */
+function isBlankClick(event: React.MouseEvent<HTMLElement>) {
+  const target = event.target as HTMLElement
+  if (target.closest('button, a, input, select, textarea, label, summary, [role="dialog"], .ui-dialog')) return false
+  return !target.closest('.feature-inner')
+}
+
 /**
  * 功能层：点开壁龛后就地铺开的完整界面。
  * 与货架舞台同级叠放（更高 z-index），关闭时退回货架。
+ * 支持三种退出方式：左上「返回货架」、右上 ×、点内容区空白处。
  */
 export default function AtelierFeature({
   items,
@@ -55,7 +63,14 @@ export default function AtelierFeature({
               </svg>
             </button>
           </header>
-          <div className="feature-body">{children}</div>
+          <div
+            className="feature-body"
+            onClick={(event) => {
+              if (isBlankClick(event)) onClose()
+            }}
+          >
+            <div className="feature-inner">{children}</div>
+          </div>
         </>
       )}
     </div>

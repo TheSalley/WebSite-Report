@@ -68,8 +68,8 @@ export default function AtelierShelf({
   /** 关闭功能层并退回货架 */
   onCloseFeature: () => void
 }) {
-  const pathname = usePathname()
 
+  const pathname = usePathname()
   const rootRef = React.useRef<HTMLDivElement | null>(null)
   const baseRef = React.useRef<HTMLImageElement | null>(null)
   const focusRef = React.useRef<HTMLImageElement | null>(null)
@@ -803,6 +803,22 @@ export default function AtelierShelf({
     window.setTimeout(() => onOpenFeature(key), D(920))
   }
 
+  /**
+   * 点空白处取消：
+   * 有功能层时先关功能层，否则收起壁龛详情，回到首页货架。
+   * 只认「空白」——壁龛、标签、面板、品牌、胶囊等交互元素上的点击不触发。
+   */
+  const onStageBlankClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (activeFeature) return
+    const target = event.target as HTMLElement
+    if (target.closest('button, a, input, select, textarea, label, .hit, .label, .panel, .pill, .brand, .feature, .atelier-feature')) return
+    if (stateRef.current === 'detail') {
+      void backToShelf()
+      return
+    }
+    if (stateRef.current === 'shelf') hardReset()
+  }
+
   /** 功能层打开时，Esc 先退回货架。 */
   React.useEffect(() => {
     if (!activeFeature) return
@@ -821,6 +837,7 @@ export default function AtelierShelf({
       ref={rootRef}
       className={cx('atelier-root', ready && 'ready', zoomed && 'zoomed', activeFeature && 'has-feature')}
       data-pathname={pathname}
+      onClick={onStageBlankClick}
     >
       {/* 桌面：图版 + 五个壁龛 */}
       <div className="box" aria-hidden={false}>

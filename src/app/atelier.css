@@ -673,6 +673,13 @@
 .atelier-feature .feature-body::-webkit-scrollbar { width: 8px; }
 .atelier-feature .feature-body::-webkit-scrollbar-thumb { background: rgba(248, 239, 228, .16); border-radius: 999px; }
 
+/* 内容列：居中并留出左右空白，点击空白即可关闭（对应「点空白返回首页」） */
+.atelier-feature .feature-inner {
+  width: 100%;
+  max-width: calc(1500 * var(--n));
+  margin: 0 auto;
+}
+
 /* 功能层内的通用元素 */
 .atelier-feature .atelier-toolbar {
   display: flex;
