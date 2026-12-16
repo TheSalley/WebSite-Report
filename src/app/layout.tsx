@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./atelier.css";
 import Shell from "@/components/Shell";
 import { ConfirmProvider } from "@/components/confirm";
 import { APP_VERSION } from "@/lib/version";

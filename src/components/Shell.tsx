@@ -6,7 +6,7 @@ import { Activity, FileText, Globe, LayoutDashboard, ListChecks } from 'lucide-r
 import ThemeToggle from './ThemeToggle'
 
 const navItems = [
-  { href: '/', label: '总览', icon: LayoutDashboard },
+  { href: '/overview', label: '总览', icon: LayoutDashboard },
   { href: '/runs', label: '检测', icon: Activity },
   { href: '/sites', label: '站点', icon: Globe },
   { href: '/rules', label: '规则', icon: ListChecks },
@@ -15,10 +15,15 @@ const navItems = [
 
 export default function Shell({ children, version }: { children: React.ReactNode; version: string }) {
   const pathname = usePathname()
+  const isShelf = pathname === '/'
 
   const isActive = (href: string) => {
-    if (href === '/') return pathname === '/'
+    if (href === '/overview') return pathname === '/overview'
     return pathname.startsWith(href)
+  }
+
+  if (isShelf) {
+    return <>{children}</>
   }
 
   return (
@@ -33,7 +38,7 @@ export default function Shell({ children, version }: { children: React.ReactNode
       <header className="app-header">
         <div className="app-header-inner">
           <div className="app-brand">
-            <Link href="/" aria-label="返回总览" className="app-brand-mark">
+            <Link href="/" aria-label="返回货架" className="app-brand-mark">
               <img src="/logo.svg" alt="KUKA · 易海创腾" />
             </Link>
             <span className="app-brand-index" aria-label={`网页质量档案，版本 ${version}`}>
