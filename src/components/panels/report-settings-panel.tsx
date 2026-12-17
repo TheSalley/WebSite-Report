@@ -69,7 +69,7 @@ export default function ReportSettingsPanel() {
             <h2 className="text-sm font-extrabold">基本信息</h2>
             <p className="mt-1 text-xs text-foreground-subtle">显示在报告封面与页脚。</p>
           </div>
-          <span className="atelier-chip">Brand</span>
+          <span className="atelier-chip">品牌信息</span>
         </div>
         <div className="space-y-5 p-5">
           <label className="block space-y-1.5">

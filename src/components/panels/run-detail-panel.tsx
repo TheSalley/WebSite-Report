@@ -286,7 +286,7 @@ export default function RunDetailPanel({
         <div className="grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
           <div className="hero-card p-5 text-white sm:p-6">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/40">Run summary</span>
+              <span className="text-[10px] font-bold tracking-[0.18em] text-white/40">检测摘要</span>
               <StatusBadge status={task.status} />
             </div>
             <div className="mt-5 flex items-end gap-2">
@@ -338,12 +338,12 @@ export default function RunDetailPanel({
             <div className="border-t border-border px-5 py-3">
               <p className="mb-2 text-xs text-foreground-muted">
                 {task.pageSet.representatives.length > 0
-                  ? `从 ${task.pageSet.candidateCount} 个候选 URL 去重模板`
-                  : 'sitemap 枚举到的内容链接'}
+                  ? `从 ${task.pageSet.candidateCount} 个候选网址中去重模板`
+                  : '站点地图枚举到的内容链接'}
                 {task.pageSet.contentCounts
                   ? `，页面 ${task.pageSet.contentCounts.pages}、新闻 ${task.pageSet.contentCounts.posts}、产品 ${task.pageSet.contentCounts.products}`
                   : task.pageSet.locTotal
-                    ? `，sitemap 共 ${task.pageSet.locTotal} 个 URL`
+                    ? `，站点地图共 ${task.pageSet.locTotal} 个网址`
                     : ''}
                 {task.pageSet.contentCheck && task.pageSet.contentPageCount
                   ? `。H1 / 隐藏板块 / 人机验证码逐页检查 ${task.pageSet.contentPageCount} 个内容链接。`

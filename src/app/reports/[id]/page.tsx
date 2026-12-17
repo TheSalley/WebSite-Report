@@ -17,7 +17,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
     <div className="app-page app-page--report-preview mx-auto max-w-4xl">
       <div className="report-preview-heading no-print mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="eyebrow mb-1.5">Report preview</div>
+          <div className="eyebrow mb-1.5">报告预览</div>
           <h1 className="display-title">报告 # {id}</h1>
         </div>
         {!error && (

@@ -230,7 +230,7 @@ export default function SitesPanel() {
             <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="例如：公司官网" autoFocus />
           </label>
           <label className="block space-y-1.5">
-            <Label>URL</Label>
+            <Label>网址</Label>
             <Input value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} placeholder="https://example.com" />
             <span className="block text-xs text-foreground-subtle">未填写协议时自动补全为 https://</span>
           </label>
@@ -253,7 +253,7 @@ export default function SitesPanel() {
         }
       >
         <div className="space-y-3">
-          <p className="text-sm text-foreground-muted">每行一个 URL，名称自动取主机名，重复地址会跳过。</p>
+          <p className="text-sm text-foreground-muted">每行一个网址，名称自动取主机名，重复地址会跳过。</p>
           <Textarea rows={8} value={importText} onChange={(e) => setImportText(e.target.value)} placeholder={'https://example.com\nhttps://example.org'} />
         </div>
       </Dialog>

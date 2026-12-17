@@ -208,20 +208,11 @@
   z-index: 5;
   line-height: 1;
 }
-.atelier-root .brand .word {
+.atelier-root .brand img {
   display: block;
-  font-family: "Newsreader", Georgia, "Songti SC", serif;
-  font-weight: 400;
-  font-size: calc(22.2 * var(--n));
-  letter-spacing: .34em;
-}
-.atelier-root .brand .tag {
-  display: block;
-  margin-top: calc(6 * var(--n));
-  font-family: "Newsreader", Georgia, serif;
-  font-weight: 400;
-  font-size: calc(9.1 * var(--n));
-  letter-spacing: .31em;
+  width: calc(150 * var(--n));
+  height: auto;
+  filter: brightness(0) invert(1);
 }
 
 .atelier-root .hint {
@@ -486,8 +477,7 @@
   }
 
   .atelier-root .brand { left: calc(22 * var(--p)); top: calc(26 * var(--p)); }
-  .atelier-root .brand .word { font-size: calc(19 * var(--p)); }
-  .atelier-root .brand .tag { font-size: calc(7.8 * var(--p)); }
+  .atelier-root .brand img { width: calc(126 * var(--p)); }
   .atelier-root .hint { display: none; }
   .atelier-root .pill {
     left: auto;

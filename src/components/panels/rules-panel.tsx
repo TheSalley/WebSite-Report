@@ -361,7 +361,7 @@ export default function RulesPanel() {
       ) : (
         <div className="atelier-rules-layout">
           <div className="atelier-rules-nav">
-            <div className="atelier-kicker px-4 py-3">Rule sets</div>
+            <div className="atelier-kicker px-4 py-3">规则分组</div>
             <nav>
               {sets.map((set) => (
                 <button
@@ -389,7 +389,7 @@ export default function RulesPanel() {
               <div className="atelier-rules-hero">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="atelier-kicker">Active rule set</span>
+                    <span className="atelier-kicker">当前规则分组</span>
                     {dirty && <span className="atelier-chip atelier-chip--warn">未保存</span>}
                   </div>
                   <h3 className="atelier-rules-title">{form.name || '未命名分组'}</h3>
@@ -501,7 +501,7 @@ export default function RulesPanel() {
           <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-background/60 px-4 py-3.5">
             <div>
               <div className="text-sm font-medium">多页面模板检查</div>
-              <div className="mt-0.5 text-xs text-foreground-muted">按 sitemap 枚举并为页面级规则去重模板；H1 / 隐藏板块按全部页面、新闻、产品逐页检查，人机验证码按表单去重；GA / GTM 仅记录首页安装情况，不作为异常。</div>
+              <div className="mt-0.5 text-xs text-foreground-muted">按站点地图枚举并为页面级规则去重模板；H1 / 隐藏板块按全部页面、新闻、产品逐页检查，人机验证码按表单去重；GA / GTM 仅记录首页安装情况，不作为异常。</div>
             </div>
             <Switch checked={form.scanPages} onCheckedChange={(checked) => { setForm({ ...form, scanPages: checked }); setDirty(true) }} />
           </div>
@@ -542,7 +542,7 @@ export default function RulesPanel() {
           </div>
           <div className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-foreground-subtle" />
-            <Input value={pickerQuery} onChange={(e) => setPickerQuery(e.target.value)} placeholder="搜索规则名称或 key" className="h-8 pl-8 text-xs" />
+            <Input value={pickerQuery} onChange={(e) => setPickerQuery(e.target.value)} placeholder="搜索规则名称或标识" className="h-8 pl-8 text-xs" />
           </div>
           {filteredCatalog.length === 0 ? (
             <Empty title="没有匹配的规则" description="换个关键词试试。" />

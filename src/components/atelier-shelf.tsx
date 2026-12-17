@@ -946,20 +946,20 @@ export default function AtelierShelf({
       </div>
 
       <div className="copy" aria-hidden={zoomed}>
-        <p className="eb">Website quality · Monitoring desk</p>
+        <p className="eb">网站质量 · 监测工作台</p>
         <h1>五个<em>功能</em>入口</h1>
         <p className="sub">挑一个壁龛，进入对应的功能。</p>
-        <p className="mhint">TOUCH A NICHE TO COME CLOSER</p>
+        <p className="mhint">点击入口，查看功能详情</p>
       </div>
 
       <div ref={shadeRef} className="shade" />
 
       <button type="button" className="brand" onClick={onCloseFeature} aria-label="返回货架">
-        <span className="word">YEHAI</span>
-        <span className="tag">QUALITY ATELIER</span>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/logo.svg" alt="" />
       </button>
 
-      <p className="hint">SELECT A NICHE TO ENTER</p>
+      <p className="hint">选择一个功能入口</p>
 
       <nav className="pill" aria-label="主导航">
         <span ref={pillRef} style={{ display: 'contents' }}>

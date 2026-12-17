@@ -171,7 +171,7 @@ export default function OverviewPanel({
         <section className="space-y-3">
           <div className="atelier-section-head">
             <div>
-              <div className="atelier-kicker">Monitoring</div>
+              <div className="atelier-kicker">站点监测</div>
               <h2 className="atelier-h2">监测站点</h2>
             </div>
             <span className="atelier-section-meta">{loading ? '正在读取…' : `${sites.length} 个目标`}</span>
@@ -231,7 +231,7 @@ export default function OverviewPanel({
         <aside className="space-y-3">
           <div className="atelier-section-head">
             <div>
-              <div className="atelier-kicker">Latest activity</div>
+              <div className="atelier-kicker">最新动态</div>
               <h2 className="atelier-h2">最近检测</h2>
             </div>
             <button type="button" className="atelier-stat-link" onClick={onGoRuns}>全部</button>

@@ -181,7 +181,7 @@ export function SitePicker({
 
       <div className="flex items-center justify-between gap-2 border-t border-border/70 px-3 py-1.5 text-[11px] text-foreground-subtle">
         <span>{query ? `匹配 ${filtered.length} / 共 ${ordered.length} 个站点` : `共 ${ordered.length} 个站点`}</span>
-        <span>↑↓ 选择 · Enter 确认</span>
+        <span>↑↓ 选择 · 回车确认</span>
       </div>
     </div>
   )

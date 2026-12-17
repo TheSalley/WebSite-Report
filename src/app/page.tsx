@@ -89,7 +89,7 @@ export default function ShelfPage() {
           { k: '运行中', v: running > 0 ? `${running} 项` : '无' }
         ],
         amount: String(needsReview),
-        unit: 'Needs review',
+        unit: '待处理',
         action: '展开总览',
         label: '总览',
         meta: `N°01 · ${needsReview} 待处理`
@@ -106,7 +106,7 @@ export default function ShelfPage() {
           { k: '失败项', v: `${failedSites} 个站点` }
         ],
         amount: String(totalRuns),
-        unit: 'Total runs',
+        unit: '次检测',
         action: '打开检测台',
         label: '检测',
         meta: `N°02 · ${totalRuns} 次记录`
@@ -123,7 +123,7 @@ export default function ShelfPage() {
           { k: '待处理', v: `${needsReview} 个` }
         ],
         amount: String(sites.length),
-        unit: 'Sites',
+        unit: '个站点',
         action: '管理站点',
         label: '站点',
         meta: `N°03 · ${sites.length} 个目标`
@@ -140,7 +140,7 @@ export default function ShelfPage() {
           { k: '启用中', v: `${ruleSets.length} 组` }
         ],
         amount: String(ruleCount),
-        unit: 'Rules',
+        unit: '条规则',
         action: '配置规则',
         label: '规则',
         meta: `N°04 · ${ruleCount} 条规则`
@@ -157,7 +157,7 @@ export default function ShelfPage() {
           { k: '导出格式', v: 'PDF' }
         ],
         amount: String(ruleSets.length),
-        unit: 'Chapters',
+        unit: '个章节',
         action: '打开设置',
         label: '报告',
         meta: 'N°05 · 导出设置'

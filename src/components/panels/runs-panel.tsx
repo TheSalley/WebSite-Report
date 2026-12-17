@@ -157,28 +157,28 @@ export default function RunsPanel({
 
       <section className="atelier-stats">
         <div className="atelier-stat atelier-stat--accent">
-          <div className="atelier-stat-key"><span>Live queue</span><span className="atelier-dot" /></div>
+          <div className="atelier-stat-key"><span>实时队列</span><span className="atelier-dot" /></div>
           <div className="atelier-stat-value">
             <span className="atelier-num">{running}</span>
             <span className="atelier-stat-unit">运行中</span>
           </div>
         </div>
         <div className="atelier-stat">
-          <div className="atelier-stat-key"><span>All runs</span></div>
+          <div className="atelier-stat-key"><span>检测总次数</span></div>
           <div className="atelier-stat-value">
             <span className="atelier-num">{total}</span>
             <span className="atelier-stat-unit">次检测</span>
           </div>
         </div>
         <div className="atelier-stat">
-          <div className="atelier-stat-key"><span>Sites</span></div>
+          <div className="atelier-stat-key"><span>监测站点</span></div>
           <div className="atelier-stat-value">
             <span className="atelier-num">{sites.length}</span>
             <button type="button" onClick={onGoSites} className="atelier-stat-link">管理</button>
           </div>
         </div>
         <div className="atelier-stat">
-          <div className="atelier-stat-key"><span>Rule sets</span></div>
+          <div className="atelier-stat-key"><span>规则分组</span></div>
           <div className="atelier-stat-value">
             <span className="atelier-num">{ruleSets.length}</span>
             <button type="button" onClick={onGoRules} className="atelier-stat-link">配置</button>
@@ -189,7 +189,7 @@ export default function RunsPanel({
       <section className="space-y-3">
         <div className="atelier-section-head">
           <div>
-            <div className="atelier-kicker">History</div>
+            <div className="atelier-kicker">历史记录</div>
             <h2 className="atelier-h2">检测记录</h2>
           </div>
           <span className="atelier-section-meta">共 {total} 次</span>
