@@ -1,9 +1,11 @@
 import { readFile } from 'fs/promises'
-import { join } from 'path'
+import { resolve, sep } from 'path'
 import { DATA_DIR, getTask, getSite, getRuleSet, listCheckResults, listRulesForSet } from '../store'
 import { getReportSettings } from '../settings'
+import { MAX_IMAGE_BYTES, isImageDataUrl, resolvePublicAssetPath, sniffImageMime } from '../logo-path'
+import { fetchPublicUrl } from '../net-guard'
 import { DELIVERABLE_PRESETS, CONTRACT_REPORT_ITEMS } from '../seed'
-import { getBrowser } from '../engine/browser'
+import { getBrowser, guardContext } from '../engine/browser'
 import { describeElementorItem } from '../engine/rules/delivery'
 import { displayUrl, pageLabel } from '../display'
 
@@ -55,15 +57,27 @@ const LOGO_MIME: Record<string, string> = {
   '.webp': 'image/webp'
 }
 
-/** 将报告 LOGO 配置解析为内嵌 data URL（支持 data:、public 路径、绝对路径） */
+/**
+ * 将报告 LOGO 配置解析为内嵌 data URL。
+ *
+ * 安全约束（对应历史任意文件读取漏洞）：
+ * - 只接受 base64 图片 data URL，或站点 public 目录内的站内路径
+ * - 绝对系统路径、跳出 public 的路径一律忽略，不再直接 readFile
+ * - 读取后按文件头复核图片类型，非图片内容不内嵌
+ */
 async function resolveLogoDataUrl(logoPath: string): Promise<string | null> {
   if (!logoPath) return null
-  if (logoPath.startsWith('data:')) return logoPath
+  if (logoPath.startsWith('data:')) return isImageDataUrl(logoPath) ? logoPath : null
+
+  const full = resolvePublicAssetPath(logoPath)
+  if (!full) return null
   try {
-    const full = logoPath.startsWith('/') ? join(process.cwd(), 'public', logoPath) : logoPath
     const buffer = await readFile(full)
-    const ext = (logoPath.toLowerCase().match(/(\.[a-z0-9]+)(?:\?|$)/) ?? [])[1] ?? '.png'
-    const mime = LOGO_MIME[ext] ?? 'image/png'
+    if (buffer.length === 0 || buffer.length > MAX_IMAGE_BYTES) return null
+    const sniffed = sniffImageMime(buffer)
+    if (!sniffed) return null
+    const ext = (logoPath.toLowerCase().match(/(\.[a-z0-9]+)(?:\?|$)/) ?? [])[1] ?? ''
+    const mime = LOGO_MIME[ext] ?? sniffed
     return `data:${mime};base64,${buffer.toString('base64')}`
   } catch {
     return null
@@ -173,7 +187,9 @@ function sitemapDetailHtml(
 function siteMetaCellHtml(meta: SiteMetaDisplay): string {
   const empty = '<span class="meta-empty">未配置</span>'
   const titleHtml = meta.title ? `<span class="meta-value">${escapeHtml(meta.title)}</span>` : empty
-  const iconSrc = meta.faviconDataUrl ?? meta.faviconUrl
+  // 只内嵌已转成 data URL 的图标。远程 favicon 地址仅作文本展示，
+  // 绝不写成 <img src>：PDF 由 Chromium 渲染，那会变成一次服务端出站请求（SSRF）。
+  const iconSrc = meta.faviconDataUrl ?? ''
   const iconHtml = iconSrc
     ? `<span class="meta-favicon"><img src="${escapeHtml(iconSrc)}" alt="站点 Favicon" /></span>`
     : ''
@@ -224,19 +240,21 @@ function safeReportText(raw: string | null | undefined): string {
   return out.replace(/\n/g, '<br>')
 }
 
-/** 远程图标 → data URL（用于 PDF 内嵌；失败返回 null，调用方退回原始 URL） */
+/** 远程图标 → data URL（用于 PDF 内嵌；失败返回 null，报告里就不放图） */
 const ICON_DATA_URL_CACHE = new Map<string, string | null>()
 
 async function readRemoteImageAsDataUrl(url: string, maxBytes = 2 * 1024 * 1024): Promise<string | null> {
   if (!url) return null
-  if (url.startsWith('data:image/')) return url
+  // 页面上抓来的 favicon 可能本身就是 data URL：同样要过格式与体积校验
+  if (url.startsWith('data:')) return isImageDataUrl(url) ? url : null
   if (!/^https?:\/\//i.test(url)) return null
   if (ICON_DATA_URL_CACHE.has(url)) return ICON_DATA_URL_CACHE.get(url) ?? null
 
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 8000)
   try {
-    const res = await fetch(url, { signal: controller.signal, redirect: 'follow' })
+    // 逐跳校验目标地址：既拦住内网/元数据地址，也拦住公网 302 到内网
+    const res = await fetchPublicUrl(url, { signal: controller.signal })
     if (!res.ok) return null
     const type = (res.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase()
     if (!type.startsWith('image/')) return null
@@ -256,13 +274,13 @@ async function readRemoteImageAsDataUrl(url: string, maxBytes = 2 * 1024 * 1024)
   }
 }
 
-/** 读取截图文件并转为 data URL */
+/** 读取截图文件并转为 data URL（限定在截图根目录内，防止 ../ 跳出） */
 async function readScreenshotAsDataUrl(relativePath: string | null): Promise<string | null> {
   if (!relativePath) return null
   try {
-    const root = join(DATA_DIR, 'screenshots')
-    const full = join(root, relativePath)
-    if (!full.startsWith(root)) return null
+    const root = resolve(DATA_DIR, 'screenshots')
+    const full = resolve(root, relativePath)
+    if (!full.startsWith(root + sep)) return null
     const buffer = await readFile(full)
     return `data:image/png;base64,${buffer.toString('base64')}`
   } catch {
@@ -370,7 +388,10 @@ export async function buildReportPdf(taskId: number): Promise<Buffer> {
 <body>${await buildReportHtml(data)}</body>
 </html>`
   const browser = await getBrowser()
-  const page = await browser.newPage()
+  // 独立上下文并接管请求层：报告里任何远程引用都不得变成服务端出站请求
+  const context = await browser.newContext({ locale: 'zh-CN' })
+  await guardContext(context)
+  const page = await context.newPage()
   const headerTitle = escapeHtml(data.settings.reportTitle || '网站检测报告')
   try {
     await page.setContent(html, { waitUntil: 'networkidle' })
@@ -385,7 +406,7 @@ export async function buildReportPdf(taskId: number): Promise<Buffer> {
     })
     return Buffer.from(pdf)
   } finally {
-    await page.close()
+    await context.close().catch(() => undefined)
   }
 }
 

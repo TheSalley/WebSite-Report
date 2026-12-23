@@ -1,5 +1,6 @@
 import { newPage } from './browser'
 import { logInfo, logWarn } from '../logger'
+import { fetchPublicUrl } from '../net-guard'
 import type { SitemapContentCounts, SitemapContentUrls } from '../types'
 
 export interface PageInfo {
@@ -98,7 +99,8 @@ function alignHost(raw: string, origin: string): string {
 }
 
 async function fetchText(url: string): Promise<string> {
-  const res = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(FETCH_TIMEOUT) })
+  // 逐跳校验目标地址：sitemap 里可能夹带内网链接，公网地址也可能 302 到内网
+  const res = await fetchPublicUrl(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT) })
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
   return res.text()
 }

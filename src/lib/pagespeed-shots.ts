@@ -1,7 +1,7 @@
 import { join } from 'path'
 import { mkdir } from 'fs/promises'
 import { DATA_DIR } from './store'
-import { getBrowser } from './engine/browser'
+import { getBrowser, guardContext } from './engine/browser'
 import { logInfo, logWarn } from './logger'
 
 /** 取消检查：已取消则抛出，用于中断等待循环 */
@@ -37,6 +37,8 @@ export async function capturePagespeedShots(
     deviceScaleFactor: 1,
     userAgent: chromeUa
   })
+  // PageSpeed 页面会加载第三方资源，同样禁止任何指向内网/元数据的出站请求
+  await guardContext(context)
   try {
     const page = await context.newPage()
 

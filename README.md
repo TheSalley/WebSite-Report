@@ -145,6 +145,62 @@ npx next start -p 3010
 | --- | --- | --- |
 | `WEBREPORT_DATA_DIR` | `web-report-data/` | 数据目录，包含数据库与截图 |
 | `PLAYWRIGHT_BROWSERS_PATH` | 自动探测 | Playwright 浏览器目录；自动探测失败时可手动指定 |
+| `WSR_AUTH_USER` | `admin` | 访问控制用户名 |
+| `WSR_AUTH_PASSWORD` | 无 | 访问控制口令，至少 8 位 |
+| `WSR_AUTH_PASSWORD_HASH` | 无 | 口令的 SHA-256 十六进制摘要，优先级高于 `WSR_AUTH_PASSWORD` |
+
+## 访问控制
+
+除静态资源外，页面与全部 `/api` 接口都要求 HTTP Basic 凭据。**未配置凭据时服务一律返回 503**，不会默认放行。
+
+```bash
+# 生成口令摘要（推荐，环境里不落明文）
+printf '%s' '你的口令' | sha256sum
+```
+
+```bash
+export WSR_AUTH_USER=admin
+export WSR_AUTH_PASSWORD_HASH=<上一步输出的 64 位摘要>
+npm run start
+```
+
+`npm run dev` 从本机直连（`localhost` / `127.0.0.1`）且未经过反向代理时无需登录；一旦经过 Nginx 之类的反代（带 `x-forwarded-for`）、或换用 `npm run start`（生产模式），就必须提供凭据。
+
+### 以非 root 用户运行
+
+应用会启动 Chromium 解析页面，不应以 root 身份运行。建议用独立系统账户承载：
+
+```ini
+# /etc/systemd/system/web-report.service
+[Unit]
+Description=WebSite Report
+After=network-online.target
+
+[Service]
+Type=simple
+User=webreport
+Group=webreport
+WorkingDirectory=/srv/app/WebSite-Report
+Environment=NODE_ENV=production
+Environment=WSR_AUTH_USER=admin
+Environment=WSR_AUTH_PASSWORD_HASH=<64 位摘要>
+ExecStart=/usr/bin/node node_modules/next/dist/bin/next start -p 3010 -H 127.0.0.1
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+```
+
+权限只需数据目录可写：
+
+```bash
+sudo useradd --system --home /srv/app/WebSite-Report --shell /usr/sbin/nologin webreport
+sudo chown -R webreport:webreport /srv/app/WebSite-Report/web-report-data
+sudo chmod 750 /srv/app/WebSite-Report/web-report-data
+sudo systemctl daemon-reload && sudo systemctl enable --now web-report
+```
+
+`-H 127.0.0.1` 让应用只监听本机端口，对外由 Nginx 反向代理；不要再把 3010 直接暴露到公网。
 
 ## 常用命令
 

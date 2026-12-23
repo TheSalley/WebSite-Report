@@ -25,6 +25,7 @@ import {
 } from './store'
 import type { CheckResultRow, RuleRow } from './store'
 import { logInfo, logWarn, logError } from './logger'
+import { assertSafeHttpUrl } from './net-guard'
 
 /** 任务阶段：排队 → 枚举站点页面 → 规则检测 → PageSpeed 截图 */
 export type TaskPhaseId = 'queued' | 'enum' | 'detect' | 'pagespeed'
@@ -198,6 +199,10 @@ export async function startTask(siteId: number, ruleSetId: number): Promise<numb
   const site = await getSite(siteId)
   const ruleSet = await getRuleSet(ruleSetId)
   if (!site || !ruleSet) throw new Error('站点或分组不存在')
+
+  // 执行前复检：建库时只做了主机名判断，这里补 DNS 级校验，
+  // 防止域名后来解析到内网（DNS rebinding）时被检测器访问。
+  await assertSafeHttpUrl(site.url)
 
   const rules = await listRulesForSet(ruleSetId)
   if (rules.length === 0) throw new Error('分组没有启用的规则')

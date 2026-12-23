@@ -21,6 +21,11 @@ export async function POST(request: Request) {
   if (!body?.name || !body?.url) {
     return NextResponse.json({ error: '名称和 URL 为必填项' }, { status: 400 })
   }
-  const site = await createSite({ name: String(body.name), url: String(body.url), remark: body.remark ? String(body.remark) : undefined })
-  return NextResponse.json(site, { status: 201 })
+  try {
+    // createSite 会拒绝本机 / 内网 / 云元数据地址
+    const site = await createSite({ name: String(body.name), url: String(body.url), remark: body.remark ? String(body.remark) : undefined })
+    return NextResponse.json(site, { status: 201 })
+  } catch (e) {
+    return NextResponse.json({ error: (e as Error).message }, { status: 400 })
+  }
 }

@@ -3,6 +3,7 @@ import { join } from 'path'
 
 import { DATA_DIR, getDb, now, num, bool, str, strOrNull, type SqlRow } from './db'
 import { DELIVERABLE_PRESETS } from './seed'
+import { isBlockedHost } from './net-guard'
 export { DATA_DIR } from './db'
 
 export interface SiteRow {
@@ -90,6 +91,27 @@ function normalizeUrl(url: string): string {
   return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
 }
 
+/**
+ * 入库前的地址校验：只允许 http/https，且主机不得指向本机 / 内网 / 云元数据。
+ *
+ * 这里用同步的主机名判断（不做 DNS），保证录入体验；执行检测前还会用
+ * assertSafeHttpUrl 做一次 DNS 级复检，防止攻击者用解析到内网的域名绕过。
+ */
+function assertAcceptableSiteUrl(url: string): void {
+  let parsed: URL
+  try {
+    parsed = new URL(url)
+  } catch {
+    throw new Error('网址格式无效')
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error('只允许录入 http/https 网址')
+  }
+  if (isBlockedHost(parsed.hostname)) {
+    throw new Error(`禁止录入本机、内网或云元数据地址：${parsed.hostname}`)
+  }
+}
+
 // ── 站点 ──
 
 /** 全量站点（按 id 倒序，最近添加的在前；与分页查询保持一致） */
@@ -117,9 +139,11 @@ export async function getSite(id: number): Promise<SiteRow | null> {
 
 export async function createSite(input: { name: string; url: string; remark?: string }): Promise<SiteRow> {
   const ts = now()
+  const url = normalizeUrl(input.url)
+  assertAcceptableSiteUrl(url)
   const result = getDb()
     .prepare('INSERT INTO sites (name, url, remark, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?)')
-    .run(input.name.trim(), normalizeUrl(input.url), input.remark ?? '', ts, ts)
+    .run(input.name.trim(), url, input.remark ?? '', ts, ts)
   const created = await getSite(Number(result.lastInsertRowid))
   return created as SiteRow
 }
@@ -128,6 +152,7 @@ export async function updateSite(id: number, input: { name?: string; url?: strin
   const current = await getSite(id)
   if (!current) return null
   const url = input.url ? normalizeUrl(input.url) : current.url
+  if (input.url) assertAcceptableSiteUrl(url)
   getDb()
     .prepare('UPDATE sites SET name = ?, url = ?, remark = ?, updatedAt = ? WHERE id = ?')
     .run(input.name?.trim() ?? current.name, url, input.remark ?? current.remark, now(), id)
@@ -163,7 +188,7 @@ export async function importSites(urls: string[]): Promise<{ created: number; sk
     if (!trimmed) continue
     const normalized = normalizeUrl(trimmed)
     try {
-      new URL(normalized)
+      assertAcceptableSiteUrl(normalized)
     } catch {
       skipped++
       continue
