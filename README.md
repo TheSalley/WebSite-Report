@@ -146,7 +146,7 @@ npx next start -p 3010
 | `WEBREPORT_DATA_DIR` | `web-report-data/` | 数据目录，包含数据库与截图 |
 | `PLAYWRIGHT_BROWSERS_PATH` | 自动探测 | Playwright 浏览器目录；自动探测失败时可手动指定 |
 | `WSR_AUTH_USER` | `admin` | 访问控制用户名 |
-| `WSR_AUTH_PASSWORD` | 无 | 访问控制口令，至少 8 位 |
+| `WSR_AUTH_PASSWORD` | 无 | 访问控制口令，至少 5 位 |
 | `WSR_AUTH_PASSWORD_HASH` | 无 | 口令的 SHA-256 十六进制摘要，优先级高于 `WSR_AUTH_PASSWORD` |
 
 ## 访问控制
@@ -158,13 +158,21 @@ npx next start -p 3010
 printf '%s' '你的口令' | sha256sum
 ```
 
+最简做法是在项目根目录建 `.env.local`（开发与生产都会读取，且已被 `.gitignore` 忽略）：
+
+```bash
+printf 'WSR_AUTH_USER=access\nWSR_AUTH_PASSWORD=你的口令\n' > .env.local
+```
+
+也可以直接用环境变量：
+
 ```bash
 export WSR_AUTH_USER=admin
 export WSR_AUTH_PASSWORD_HASH=<上一步输出的 64 位摘要>
 npm run start
 ```
 
-`npm run dev` 从本机直连（`localhost` / `127.0.0.1`）且未经过反向代理时无需登录；一旦经过 Nginx 之类的反代（带 `x-forwarded-for`）、或换用 `npm run start`（生产模式），就必须提供凭据。
+任何来源（本机、局域网、经 Nginx 反代）都要求凭据，没有例外。Basic Auth 没有失败锁定，口令虽然允许 5 位，但不建议长期使用弱口令，请同时用 Nginx 的 `allow`/`deny` 限制来源 IP。
 
 ### 以非 root 用户运行
 

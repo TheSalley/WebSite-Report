@@ -5,14 +5,20 @@
  *
  * 配置方式（.env.local / 系统环境变量）：
  * - WSR_AUTH_USER            用户名，默认 admin
- * - WSR_AUTH_PASSWORD        明文口令（至少 8 位）
+ * - WSR_AUTH_PASSWORD        明文口令（至少 5 位）
  * - WSR_AUTH_PASSWORD_HASH   口令的 SHA-256 十六进制摘要（推荐，避免明文入环境）
  *
- * 未配置凭据时一律拒绝（fail-closed）。只有「本机直连 + 开发模式」由
- * proxy.ts 单独放行，生产环境永远要求凭据。
+ * 未配置凭据时一律拒绝（fail-closed），任何来源（含本机、含反向代理）都要凭据。
  */
 
-const MIN_PASSWORD_LENGTH = 8
+/**
+ * 口令长度下限。
+ *
+ * 5 位是「够短好用」与「基本强度」的折中：Basic Auth 没有失败锁定，
+ * 位数越少越容易被离线/在线爆破。若沿用短口令，请务必同时在 Nginx
+ * 限制来源 IP，或改用 WSR_AUTH_PASSWORD_HASH + 更长口令。
+ */
+const MIN_PASSWORD_LENGTH = 5
 
 function env(name: string): string {
   return (process.env[name] ?? '').trim()

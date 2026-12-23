@@ -55,7 +55,7 @@ async function handle(request: NextRequest): Promise<NextResponse> {
 
   if (!isAuthConfigured()) {
     return deny(
-      '访问控制未配置：请在项目根目录的 .env.production（本地开发用 .env.local）设置 WSR_AUTH_USER 与 WSR_AUTH_PASSWORD（至少 8 位）或 WSR_AUTH_PASSWORD_HASH，然后重启服务。',
+      '访问控制未配置：请在项目根目录的 .env.local 设置 WSR_AUTH_USER 与 WSR_AUTH_PASSWORD（至少 5 位）或 WSR_AUTH_PASSWORD_HASH，然后重启服务。',
       503
     )
   }
