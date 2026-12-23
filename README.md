@@ -153,21 +153,22 @@ npx next start -p 3010
 
 除静态资源外，页面与全部 `/api` 接口都要求 HTTP Basic 凭据。**未配置凭据时服务一律返回 503**，不会默认放行。
 
-```bash
-# 生成口令摘要（推荐，环境里不落明文）
-printf '%s' '你的口令' | sha256sum
-```
-
 最简做法是在项目根目录建 `.env.local`（开发与生产都会读取，且已被 `.gitignore` 忽略）：
 
 ```bash
 printf 'WSR_AUTH_USER=access\nWSR_AUTH_PASSWORD=你的口令\n' > .env.local
 ```
 
-也可以直接用环境变量：
+不想在文件里留明文时，改用口令摘要：
 
 ```bash
-export WSR_AUTH_USER=admin
+printf '%s' '你的口令' | sha256sum
+```
+
+把输出的 64 位字符（不含末尾的 `  -`）填进环境变量，它的优先级高于 `WSR_AUTH_PASSWORD`：
+
+```bash
+export WSR_AUTH_USER=access
 export WSR_AUTH_PASSWORD_HASH=<上一步输出的 64 位摘要>
 npm run start
 ```
