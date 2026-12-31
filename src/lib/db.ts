@@ -150,6 +150,7 @@ export function getDb(): DatabaseSync {
     migrateGTranslateCheck(db)
     migratePrivacyPolicyDeliverable(db)
     migrateContractRuleSetSample(db)
+    migrateReportFooterText(db)
     removeDefaultPassBypass(db)
     migrateLogsFromFiles(db)
     // PSI API Key 配置已下线：清理历史遗留密钥
@@ -919,6 +920,29 @@ function migrateContractRuleSetSample(sqlite: DatabaseSync): void {
         .prepare('UPDATE rule_sets SET description = ?, updatedAt = ? WHERE id = ?')
         .run(def.description, new Date().toISOString(), rs.id)
     }
+    sqlite.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, '1')").run(marker)
+    sqlite.exec('COMMIT')
+  } catch (err) {
+    sqlite.exec('ROLLBACK')
+    throw err
+  }
+}
+
+/**
+ * 报告页脚的旧默认文案更新为新版表述。
+ * 仅在值仍是历史默认文案时替换，避免覆盖用户自定义页脚。
+ */
+function migrateReportFooterText(sqlite: DatabaseSync): void {
+  const marker = 'migration.reportFooterText.v1'
+  const done = sqlite.prepare('SELECT value FROM settings WHERE key = ?').get(marker) as SqlRow | undefined
+  if (done) return
+  const legacyFooter = '本报告由网站部检测工具自动生成'
+  const currentFooter = '本报告由网站部检测团队编制出具'
+  sqlite.exec('BEGIN')
+  try {
+    sqlite
+      .prepare('UPDATE settings SET value = ? WHERE key = ? AND value = ?')
+      .run(currentFooter, 'report.footerText', legacyFooter)
     sqlite.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, '1')").run(marker)
     sqlite.exec('COMMIT')
   } catch (err) {

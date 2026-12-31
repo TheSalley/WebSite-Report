@@ -414,6 +414,17 @@ export default function RunDetailPanel({
           {psShots && (
             <section className="space-y-3">
               <SectionTitle title="功能产物" description="PageSpeed 移动端与桌面端截图，不参与检测通过率。" />
+              <Card className="space-y-2.5 p-4">
+                <div className="text-sm font-bold">谷歌 PageSpeed Insights 评分说明</div>
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs font-semibold text-foreground">
+                  <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#d93025]" aria-hidden="true" />0–49 较差</span>
+                  <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#f29900]" aria-hidden="true" />50–89 需要改进</span>
+                  <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#1e8e3e]" aria-hidden="true" />90–100 良好</span>
+                </div>
+                <p className="text-xs leading-5 text-foreground-muted">PageSpeed Insights 基于 Lighthouse 对网页进行检测，移动端与桌面端采用同一评分区间。得分是估算值，会受网络环境、设备性能和页面加载状态影响，建议结合同一条件下多次检测的结果综合判断。</p>
+                <p className="text-xs leading-5 text-foreground-muted"><span className="font-semibold text-foreground">项目验收参考：</span>桌面端建议达到 90 分及以上；移动端因模拟较慢网络和较低设备性能，建议达到 80 分及以上。90 分及以上可作为移动端的优秀目标，不作为统一验收门槛。若合同或验收文件另有约定，从其约定。</p>
+                <p className="border-t border-border pt-2.5 text-xs leading-5 text-foreground-muted">下方 PageSpeed 移动端及桌面端评分报告截图由谷歌官方检测工具 <span className="font-semibold text-foreground">Google PageSpeed Insights</span> 生成。</p>
+              </Card>
               <div className="grid gap-3 lg:grid-cols-2">
                 {(['mobile', 'desktop'] as const).map((strategy) => (
                   <Card key={strategy} className="overflow-hidden">

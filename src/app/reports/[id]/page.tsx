@@ -1,4 +1,5 @@
 import PrintButton from '@/components/PrintButton'
+import ReportPreview from '@/components/ReportPreview'
 import { FileDown } from 'lucide-react'
 import { buildReportData, buildReportHtml } from '@/lib/report/report-service'
 
@@ -37,9 +38,8 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
           报告生成失败：{error}
         </div>
       ) : (
-        <div className="report-print-area overflow-hidden rounded-2xl border border-border bg-white shadow-md" dangerouslySetInnerHTML={{ __html: html }} />
+        <ReportPreview html={html} />
       )}
     </div>
   )
 }
-

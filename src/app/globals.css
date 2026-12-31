@@ -2540,3 +2540,75 @@ body,
     .panel-arrow { width: 1.9rem; height: 1.9rem; }
   }
 }
+
+/* ── 报告预览分页：仅作用于网页查看，不进入 PDF 导出模板 ── */
+@media screen {
+  .report-preview-layout { width: 100%; }
+  .report-preview-pages { display: none; }
+  .report-preview-layout.is-measuring .report-preview-source,
+  .report-preview-layout.is-paginated .report-preview-source { display: none; }
+  .report-preview-layout.is-measuring .report-preview-pages,
+  .report-preview-layout.is-paginated .report-preview-pages {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .report-page.report-print-area {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    overflow: hidden;
+    border: 1px solid #dbe3ef;
+    border-radius: 10px;
+    background: #f6f8fb;
+    box-shadow: 0 1px 6px rgba(15, 23, 42, 0.05);
+  }
+  .report-page > .report-root {
+    display: block;
+    flex: 1 0 auto;
+    min-width: 0;
+    margin: 0;
+    padding: 32px 40px 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .report-page > .report-root > :first-child { margin-top: 0; }
+  .report-page-footer {
+    flex: 0 0 auto;
+    margin: 18px 40px 0;
+    padding: 10px 0 14px;
+    border-top: 1px solid #e5eaf3;
+    color: #94a3b8;
+    font-family: "PingFang SC", "PingFang HK", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    font-size: 12px;
+    line-height: 1.65;
+    text-align: center;
+    letter-spacing: 0.04em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 每页 tbody 都从第一行开始，用显式奇偶类保留原始斑马纹与悬停反馈 */
+  .report-page .report-root .main-table tbody tr.report-row-even td:not(.group-cell) { background: #fbfcfe; }
+  .report-page .report-root .main-table tbody tr.report-row-odd td:not(.group-cell) { background: #fff; }
+  .report-page .report-root .main-table tbody tr.report-row-even:hover td:not(.group-cell),
+  .report-page .report-root .main-table tbody tr.report-row-odd:hover td:not(.group-cell) { background: #f1f5ff; }
+  .report-page .report-root .main-table tbody tr.report-row-even td.group-cell,
+  .report-page .report-root .main-table tbody tr.report-row-odd td.group-cell { background: #f8fafc; }
+
+  @media (max-width: 640px) {
+    .report-page > .report-root { padding: 22px 18px 0; }
+    .report-page-footer { margin: 14px 18px 0; padding: 8px 0 11px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .report-preview-layout { scroll-behavior: auto; }
+  }
+}
+
+@media print {
+  .report-preview-pages { display: none !important; }
+  .report-preview-source { display: block !important; }
+}

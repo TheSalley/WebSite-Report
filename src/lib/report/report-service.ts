@@ -668,15 +668,28 @@ export async function buildReportHtml(data: ReportData): Promise<string> {
   const screenshotSection =
     shotItems.length === 0
       ? ''
-      : `<div class="shot-grid">
-      ${shotItems
-        .map(
-          (s) => `<figure class="shot-item">
-        <img src="${s.dataUrl}" alt="PageSpeed ${s.strategy === 'mobile' ? '移动端' : '桌面端'} 得分报告" />
-        <figcaption>PageSpeed ${s.strategy === 'mobile' ? '移动端' : '桌面端'} 得分报告</figcaption>
-      </figure>`
-        )
-        .join('')}
+      : `<div class="screenshot-section">
+      <div class="shot-score-guide" role="note" aria-label="谷歌 PageSpeed Insights 评分说明">
+        <div class="shot-score-guide-title">谷歌 PageSpeed Insights 评分说明</div>
+        <div class="shot-score-scale">
+          <span class="shot-score-item"><span class="shot-score-dot shot-score-dot--poor" aria-hidden="true"></span>0–49 较差</span>
+          <span class="shot-score-item"><span class="shot-score-dot shot-score-dot--fair" aria-hidden="true"></span>50–89 需要改进</span>
+          <span class="shot-score-item"><span class="shot-score-dot shot-score-dot--good" aria-hidden="true"></span>90–100 良好</span>
+        </div>
+        <div class="shot-score-desc">PageSpeed Insights 基于 Lighthouse 对网页进行检测，移动端与桌面端采用同一评分区间。得分是估算值，会受网络环境、设备性能和页面加载状态影响，建议结合同一条件下多次检测的结果综合判断。</div>
+        <div class="shot-score-desc"><strong>项目验收参考：</strong>桌面端建议达到 90 分及以上；移动端因模拟较慢网络和较低设备性能，建议达到 80 分及以上。90 分及以上可作为移动端的优秀目标，不作为统一验收门槛。若合同或验收文件另有约定，从其约定。</div>
+        <div class="shot-score-source">下方 PageSpeed 移动端及桌面端评分报告截图由谷歌官方检测工具 <strong>Google PageSpeed Insights</strong> 生成。</div>
+      </div>
+      <div class="shot-grid">
+        ${shotItems
+          .map(
+            (s) => `<figure class="shot-item">
+          <img src="${s.dataUrl}" alt="PageSpeed ${s.strategy === 'mobile' ? '移动端' : '桌面端'} 得分报告" />
+          <figcaption>PageSpeed ${s.strategy === 'mobile' ? '移动端' : '桌面端'} 得分报告</figcaption>
+        </figure>`
+          )
+          .join('')}
+      </div>
     </div>`
 
   return `<style>
@@ -727,9 +740,15 @@ export async function buildReportHtml(data: ReportData): Promise<string> {
     .report-root h2.section-title { break-after: avoid; break-inside: avoid; }
     .report-root .main-table td.group-cell { break-inside: auto; }
     .report-root { background: #fff; }
+    .report-root .screenshot-section { gap: 8pt; break-inside: avoid; }
     .report-root .shot-grid { gap: 12pt; }
     .report-root .shot-item img { height: 200pt; object-fit: contain; background: #fff; }
     .report-root .shot-item figcaption { font-size: 10px; padding-top: 3pt; }
+    .report-root .shot-score-guide { padding: 8pt 10pt; font-size: 8.5pt; line-height: 1.55; }
+    .report-root .shot-score-guide-title { margin-bottom: 3pt; font-size: 9.5pt; }
+    .report-root .shot-score-scale { gap: 3pt 12pt; margin-bottom: 3pt; }
+    .report-root .shot-score-dot { width: 6pt; height: 6pt; }
+    .report-root .shot-score-source { margin-top: 4pt; padding-top: 4pt; }
   }
   .report-root h1, .report-root h2, .report-root h3 { margin: 0; font-weight: 700; }
 
@@ -811,6 +830,20 @@ export async function buildReportHtml(data: ReportData): Promise<string> {
   .shot-item img { width: 100%; display: block; border-radius: 6px; border: 1px solid #eef2f7; }
   .shot-item figcaption { font-size: 12px; color: #475569; padding: 6px 2px 0; text-align: center; font-weight: 600; }
 
+  /* PageSpeed 评分说明（谷歌官方标准） */
+  .screenshot-section { display: flex; flex-direction: column; gap: 12px; }
+  .shot-score-guide { padding: 12px 14px; border: 1px solid #e2e8f0; border-radius: 10px; background: #fff; box-shadow: 0 1px 8px rgba(15,23,42,.05); color: #475569; font-size: 12px; line-height: 1.7; }
+  .shot-score-guide-title { margin-bottom: 6px; color: #1e293b; font-size: 13px; font-weight: 700; }
+  .shot-score-scale { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; margin-bottom: 6px; }
+  .shot-score-item { display: inline-flex; align-items: center; gap: 6px; color: #334155; font-weight: 600; white-space: nowrap; }
+  .shot-score-dot { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 50%; }
+  .shot-score-dot--poor { background: #d93025; }
+  .shot-score-dot--fair { background: #f29900; }
+  .shot-score-dot--good { background: #1e8e3e; }
+  .shot-score-desc { color: #64748b; }
+  .shot-score-source { margin-top: 6px; padding-top: 6px; border-top: 1px dashed #e2e8f0; color: #475569; }
+  .shot-score-source strong { color: #1e293b; font-weight: 600; }
+
   /* 检测页面集合 */
   .pageset-box { border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 16px; background: #fff; box-shadow: 0 1px 8px rgba(15,23,42,.06); margin-bottom: 4px; }
   .pageset-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
@@ -846,11 +879,11 @@ export async function buildReportHtml(data: ReportData): Promise<string> {
   <table class="contract-table meta-table">
     <tr>
       <td class="label">站点名称</td><td class="value">${escapeHtml(site.name)}</td>
-      <td class="label">检测网址</td><td class="value">${escapeHtml(displayUrl(site.url))}</td>
+      <td class="label">网站地址</td><td class="value">${escapeHtml(displayUrl(site.url))}</td>
     </tr>
     <tr>
       <td class="label">报告编号</td><td class="value">WEB-REPORT-${String(task.id).padStart(4, '0')}</td>
-      <td class="label">生成日期</td><td class="value">${escapeHtml(formatDateTime(generatedAt))}</td>
+      <td class="label">报告日期</td><td class="value">${escapeHtml(formatDateTime(generatedAt))}</td>
     </tr>
   </table>
 
